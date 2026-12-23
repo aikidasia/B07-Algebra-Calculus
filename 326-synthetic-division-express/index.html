@@ -1,0 +1,834 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Synthetic Division Express</title>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #070d16;
+      --panel-bg: rgba(9, 17, 29, 0.90);
+      --panel-solid: #0b1525;
+      --border-cyan: rgba(56, 226, 255, 0.45);
+      --border-amber: rgba(255, 176, 46, 0.55);
+      --border-emerald: rgba(34, 232, 152, 0.55);
+      --cyan: #38e2ff;
+      --amber: #ffb02e;
+      --emerald: #22e898;
+      --rose: #ff5470;
+      --text-main: #eef7ff;
+      --text-muted: #93b0cc;
+      --font-display: 'ChakraPetch', system-ui, sans-serif;
+      --font-mono: 'SpaceMono', ui-monospace, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-display);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Diegetic HUD Overlay */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .pointer-auto {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Bar */
+    #top-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: nowrap;
+      width: 100%;
+    }
+
+    .hud-plate {
+      background: var(--panel-bg);
+      border: 1.5px solid var(--border-cyan);
+      border-radius: 8px;
+      padding: 6px 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55), inset 0 0 12px rgba(56, 226, 255, 0.08);
+      backdrop-filter: blur(4px);
+    }
+
+    #hud-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .stat-group {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .stat-value {
+      font-family: var(--font-mono);
+      font-size: 17px;
+      color: var(--cyan);
+    }
+
+    .stat-value.amber {
+      color: var(--amber);
+    }
+
+    .stat-value.emerald {
+      color: var(--emerald);
+    }
+
+    #manifest-plate {
+      flex: 1 1 auto;
+      min-width: 0;
+      max-width: 600px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      border-color: var(--border-amber);
+      padding: 6px 14px;
+    }
+
+    #manifest-tag {
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: var(--amber);
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+
+    #manifest-poly {
+      font-family: var(--font-mono);
+      font-size: clamp(16px, 2.3vw, 24px);
+      color: #ffffff;
+      text-shadow: 0 0 12px rgba(56, 226, 255, 0.45);
+      white-space: nowrap;
+    }
+
+    #hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      min-width: 40px;
+      min-height: 40px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border-cyan);
+      background: var(--panel-bg);
+      color: var(--text-main);
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(20, 40, 68, 0.95);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Status / Feedback Toast */
+    #status-banner {
+      align-self: center;
+      margin-top: 6px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: rgba(10, 20, 34, 0.92);
+      border: 1.5px solid var(--border-cyan);
+      font-size: 14px;
+      letter-spacing: 0.03em;
+      color: var(--text-main);
+      text-align: center;
+      max-width: min(92vw, 680px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+      transition: border-color 0.2s, color 0.2s;
+    }
+
+    #status-banner.warn {
+      border-color: var(--amber);
+      color: #ffe2a8;
+    }
+
+    #status-banner.error {
+      border-color: var(--rose);
+      color: #ffd0d9;
+    }
+
+    #status-banner.success {
+      border-color: var(--emerald);
+      color: #c8ffe7;
+    }
+
+    /* Junction Gap Patch Modal (floating near bottom-center, non-blocking view of chute) */
+    #gap-panel {
+      align-self: center;
+      background: rgba(15, 22, 36, 0.96);
+      border: 2px solid var(--amber);
+      border-radius: 12px;
+      padding: 10px 16px;
+      box-shadow: 0 0 24px rgba(255, 176, 46, 0.35), 0 8px 24px rgba(0, 0, 0, 0.7);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      max-width: min(94vw, 520px);
+    }
+
+    .gap-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--amber);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .gap-prompt {
+      font-family: var(--font-mono);
+      font-size: clamp(16px, 2.2vw, 21px);
+      color: #ffffff;
+    }
+
+    .gap-timer-track {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    #gap-timer-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, var(--amber), var(--cyan));
+      transition: width 0.05s linear;
+    }
+
+    #gap-options {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .gap-opt-btn {
+      min-width: 72px;
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 2px solid var(--cyan);
+      background: rgba(14, 34, 56, 0.95);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.15s, border-color 0.15s;
+    }
+
+    .gap-opt-btn:hover {
+      background: rgba(56, 226, 255, 0.22);
+      transform: translateY(-2px);
+    }
+
+    .gap-opt-btn:active {
+      transform: scale(0.95);
+    }
+
+    .gap-opt-key {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-right: 4px;
+    }
+
+    /* Bottom Control Deck */
+    #bottom-deck {
+      width: 100%;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .deck-panel {
+      background: var(--panel-bg);
+      border: 1.5px solid var(--border-cyan);
+      border-radius: 10px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+    }
+
+    .deck-title {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-right: 4px;
+    }
+
+    .car-chip {
+      min-width: 52px;
+      min-height: 44px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 2px solid var(--cyan);
+      background: rgba(13, 35, 58, 0.95);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.05;
+      transition: transform 0.1s, opacity 0.15s, border-color 0.15s, background 0.15s;
+    }
+
+    .car-chip .chip-sub {
+      font-family: var(--font-display);
+      font-size: 10px;
+      color: var(--cyan);
+      opacity: 0.9;
+    }
+
+    .car-chip.zero-chip {
+      border-color: var(--amber);
+      background: rgba(54, 34, 10, 0.95);
+      color: #ffdf9e;
+    }
+
+    .car-chip.zero-chip .chip-sub {
+      color: var(--amber);
+    }
+
+    .car-chip.used {
+      opacity: 0.32;
+      pointer-events: none;
+    }
+
+    .car-chip:hover:not(.used) {
+      transform: translateY(-2px);
+      background: rgba(30, 68, 102, 0.95);
+    }
+
+    .car-chip.zero-chip:hover {
+      background: rgba(92, 58, 14, 0.95);
+    }
+
+    .root-pill {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1.5px solid rgba(56, 226, 255, 0.4);
+      background: rgba(11, 24, 42, 0.95);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s, border-color 0.15s, background 0.15s;
+    }
+
+    .root-pill.active {
+      border-color: var(--amber);
+      background: rgba(255, 176, 46, 0.24);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(255, 176, 46, 0.4);
+    }
+
+    .root-pill:hover {
+      border-color: var(--cyan);
+    }
+
+    .factor-badge {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: rgba(255, 176, 46, 0.12);
+      border: 1px solid var(--border-amber);
+      color: var(--amber);
+      white-space: nowrap;
+    }
+
+    .action-btn {
+      min-height: 44px;
+      padding: 8px 18px;
+      border-radius: 8px;
+      border: 2px solid var(--emerald);
+      background: linear-gradient(180deg, rgba(34, 232, 152, 0.28), rgba(14, 110, 76, 0.45));
+      color: #ffffff;
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: transform 0.1s, filter 0.15s, box-shadow 0.15s;
+      box-shadow: 0 0 14px rgba(34, 232, 152, 0.25);
+    }
+
+    .action-btn:hover:not(:disabled) {
+      filter: brightness(1.18);
+      transform: translateY(-1px);
+    }
+
+    .action-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .action-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .action-btn.amber {
+      border-color: var(--amber);
+      background: linear-gradient(180deg, rgba(255, 176, 46, 0.32), rgba(138, 76, 10, 0.5));
+      box-shadow: 0 0 14px rgba(255, 176, 46, 0.3);
+    }
+
+    .action-btn.cyan {
+      border-color: var(--cyan);
+      background: linear-gradient(180deg, rgba(56, 226, 255, 0.28), rgba(12, 84, 118, 0.45));
+      box-shadow: 0 0 14px rgba(56, 226, 255, 0.25);
+    }
+
+    .action-btn.subtle {
+      border-color: rgba(147, 176, 204, 0.45);
+      background: rgba(18, 32, 50, 0.85);
+      color: var(--text-muted);
+      box-shadow: none;
+      padding: 8px 12px;
+      font-size: 13px;
+    }
+
+    .action-btn.turbo-on {
+      border-color: #ffde59;
+      background: linear-gradient(180deg, rgba(255, 176, 46, 0.65), rgba(255, 84, 112, 0.5));
+      box-shadow: 0 0 22px rgba(255, 176, 46, 0.65);
+    }
+
+    /* Fullscreen Overlays (Title, Level Clear, Victory) */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at center, rgba(8, 18, 32, 0.55) 0%, rgba(5, 10, 18, 0.82) 100%);
+      pointer-events: auto;
+    }
+
+    .schematic-card {
+      background: rgba(8, 17, 30, 0.94);
+      border: 2px solid var(--cyan);
+      border-radius: 14px;
+      padding: clamp(18px, 3vw, 28px) clamp(20px, 3.5vw, 34px);
+      max-width: min(92vw, 560px);
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 0 36px rgba(56, 226, 255, 0.22), 0 16px 40px rgba(0, 0, 0, 0.75);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .schematic-card.emerald {
+      border-color: var(--emerald);
+      box-shadow: 0 0 36px rgba(34, 232, 152, 0.25), 0 16px 40px rgba(0, 0, 0, 0.75);
+    }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.16em;
+      color: var(--amber);
+      text-transform: uppercase;
+    }
+
+    .title-heading {
+      margin: 0;
+      font-size: clamp(28px, 4.8vw, 44px);
+      line-height: 1.05;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+      text-shadow: 0 0 18px rgba(56, 226, 255, 0.45);
+    }
+
+    .subtitle-copy {
+      margin: 0;
+      font-size: clamp(14px, 1.8vw, 16px);
+      line-height: 1.45;
+      color: var(--text-muted);
+      max-width: 48ch;
+    }
+
+    .rule-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      width: 100%;
+      margin: 4px 0;
+    }
+
+    .rule-cell {
+      background: rgba(14, 29, 48, 0.85);
+      border: 1px solid rgba(56, 226, 255, 0.28);
+      border-radius: 8px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .rule-cell strong {
+      font-size: 12px;
+      color: var(--cyan);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .rule-cell span {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.25;
+    }
+
+    .result-box {
+      width: 100%;
+      background: rgba(11, 26, 42, 0.9);
+      border: 1.5px solid var(--border-emerald);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .result-equation {
+      font-family: var(--font-mono);
+      font-size: clamp(15px, 2.2vw, 20px);
+      color: var(--emerald);
+      word-break: break-word;
+    }
+
+    .result-meta {
+      display: flex;
+      justify-content: center;
+      gap: 18px;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      color: var(--text-main);
+      flex-wrap: wrap;
+    }
+
+    .cta-primary {
+      min-height: 48px;
+      min-width: 210px;
+      padding: 12px 28px;
+      border-radius: 10px;
+      border: 2px solid var(--cyan);
+      background: linear-gradient(180deg, rgba(56, 226, 255, 0.34), rgba(11, 96, 134, 0.65));
+      color: #ffffff;
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(56, 226, 255, 0.35);
+      transition: transform 0.12s, filter 0.15s;
+    }
+
+    .cta-primary:hover {
+      filter: brightness(1.18);
+      transform: translateY(-2px);
+    }
+
+    .cta-primary:active {
+      transform: scale(0.97);
+    }
+
+    .cta-primary.emerald {
+      border-color: var(--emerald);
+      background: linear-gradient(180deg, rgba(34, 232, 152, 0.38), rgba(12, 114, 76, 0.65));
+      box-shadow: 0 0 24px rgba(34, 232, 152, 0.35);
+    }
+
+    /* Compact Phone Landscape Adjustments (844x390 etc.) */
+    @media (max-height: 460px) {
+      #ui-root {
+        padding: 6px 10px;
+      }
+      .hud-plate {
+        padding: 4px 8px;
+      }
+      .stat-value {
+        font-size: 14px;
+      }
+      #manifest-poly {
+        font-size: 16px;
+      }
+      #status-banner {
+        font-size: 12px;
+        padding: 4px 12px;
+        margin-top: 3px;
+      }
+      .deck-panel {
+        padding: 5px 8px;
+        gap: 6px;
+      }
+      .car-chip, .root-pill, .action-btn {
+        min-height: 38px;
+        font-size: 14px;
+      }
+      .schematic-card {
+        padding: 14px 18px;
+        gap: 8px;
+      }
+      .rule-grid {
+        display: none;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .rule-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top Stack: HUD + Status Banner -->
+    <div id="top-stack" style="display:flex;flex-direction:column;align-items:center;width:100%;gap:6px;">
+      <div id="top-hud" class="hidden">
+        <div id="hud-left" class="hud-plate pointer-auto">
+          <div class="stat-group">
+            <span class="stat-label">Line</span>
+            <span id="hud-level" class="stat-value">1/7</span>
+          </div>
+          <div class="stat-group">
+            <span class="stat-label">Score</span>
+            <span id="hud-score" class="stat-value emerald">0</span>
+          </div>
+          <div class="stat-group">
+            <span class="stat-label">Streak</span>
+            <span id="hud-streak" class="stat-value amber">x0</span>
+          </div>
+        </div>
+
+        <div id="manifest-plate" class="hud-plate">
+          <div id="manifest-tag">CARGO MANIFEST — LOAD COEFFICIENTS</div>
+          <div id="manifest-poly">P(x) = x³ - 4x² + 5x - 2</div>
+        </div>
+
+        <div id="hud-right" class="pointer-auto">
+          <button id="btn-mute" class="icon-btn" title="Toggle Audio (M)">SFX ON</button>
+          <button id="btn-reset" class="icon-btn" title="Reset Current Manifest">RESET</button>
+        </div>
+      </div>
+
+      <!-- Contextual Status Banner -->
+      <div id="status-banner" class="hidden">Load coefficient cars onto the top rail. Insert 0-cars for missing degrees!</div>
+    </div>
+
+    <!-- Junction Gap Mental Math Patch Panel -->
+    <div id="gap-panel" class="hidden pointer-auto">
+      <div class="gap-header">
+        <span>JUNCTION GAP — PATCH RAIL</span>
+        <span id="gap-countdown">5.5s</span>
+      </div>
+      <div id="gap-prompt" class="gap-prompt">0 + 3 = ?</div>
+      <div class="gap-timer-track"><div id="gap-timer-fill"></div></div>
+      <div id="gap-options"></div>
+    </div>
+
+    <!-- Bottom Control Deck -->
+    <div id="bottom-deck" class="hidden">
+      <!-- Phase 1: Loader Controls -->
+      <div id="loader-panel" class="deck-panel pointer-auto">
+        <span class="deck-title">Staging Cars:</span>
+        <div id="car-tray" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;"></div>
+        <button id="btn-zero-car" class="car-chip zero-chip" title="Insert 0 placeholder car (Key 0)">
+          <span>0</span>
+          <span class="chip-sub">0-CAR</span>
+        </button>
+        <button id="btn-undo-car" class="action-btn subtle" title="Remove last car (Backspace)">UNDO</button>
+        <button id="btn-lock-lineup" class="action-btn cyan" title="Confirm coefficient lineup (Enter)">LOCK LINEUP</button>
+      </div>
+
+      <!-- Phase 2: Root Switch & Run Controls -->
+      <div id="switch-panel" class="deck-panel pointer-auto hidden">
+        <span class="deck-title">Root Switch c:</span>
+        <div id="root-candidates" style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;"></div>
+        <div id="factor-badge" class="factor-badge">(x - 2)</div>
+        <button id="btn-launch" class="action-btn" title="Run Synthetic Division Cascade (Space)">LAUNCH</button>
+        <button id="btn-turbo" class="action-btn amber hidden" title="Boost cascade speed for bonus points (Space / T)">TURBO x2</button>
+        <button id="btn-precision-switch" class="action-btn cyan hidden" title="Abort &amp; flip root switch c to save streak (R)">FLIP SWITCH</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="overlay-backdrop">
+    <div class="schematic-card">
+      <div class="eyebrow">ALGEBRA 2 // FREIGHT SCHEMATIC RAIL YARD</div>
+      <h1 class="title-heading">SYNTHETIC DIVISION EXPRESS</h1>
+      <p class="subtitle-copy">
+        Sort polynomial cargo down the synthetic-division chute. Insert 0-cars for missing degrees,
+        dial in candidate root <strong>c</strong> for <strong>(x - c)</strong>, patch Junction Gaps on the fly, and unlock the Factor Gate!
+      </p>
+      <div class="rule-grid">
+        <div class="rule-cell">
+          <strong>1. Load Cars</strong>
+          <span>Place coefficients in order and insert 0-cars for missing terms.</span>
+        </div>
+        <div class="rule-cell">
+          <strong>2. Set Root c</strong>
+          <span>Test (x - c) via multiply-and-add. Flip switch mid-run to save your streak.</span>
+        </div>
+        <div class="rule-cell">
+          <strong>3. Unlock Gate</strong>
+          <span>Hit Remainder 0 to open the Factor Gate and output the quotient!</span>
+        </div>
+      </div>
+      <button id="btn-start" class="cta-primary">DISPATCH TRAIN</button>
+    </div>
+  </div>
+
+  <!-- Level Complete Overlay -->
+  <div id="clear-overlay" class="overlay-backdrop hidden">
+    <div class="schematic-card emerald">
+      <div class="eyebrow">FACTOR GATE UNLOCKED // REMAINDER = 0</div>
+      <h2 id="clear-title" class="title-heading" style="font-size:clamp(24px,4vw,34px);">MANIFEST FACTORED!</h2>
+      <div class="result-box">
+        <div id="clear-factorization" class="result-equation">P(x) = (x - 2)(x² - 2x + 1)</div>
+        <div id="clear-quotient" class="subtitle-copy" style="color:#eef7ff;">Depressed Quotient: Q(x) = x² - 2x + 1</div>
+      </div>
+      <div class="result-meta">
+        <span id="clear-score-gain">+500 PTS</span>
+        <span id="clear-streak">STREAK x1</span>
+        <span id="clear-total">TOTAL 500</span>
+      </div>
+      <button id="btn-next-level" class="cta-primary emerald">NEXT MANIFEST</button>
+    </div>
+  </div>
+
+  <!-- Victory Overlay -->
+  <div id="victory-overlay" class="overlay-backdrop hidden">
+    <div class="schematic-card emerald">
+      <div class="eyebrow">ALL 7 FREIGHT LINES CLEARED</div>
+      <h2 class="title-heading">MASTER DISPATCHER!</h2>
+      <p class="subtitle-copy">
+        You routed every cubic and quartic manifest through the Synthetic Division Express, mastered 0-car placeholders, patched Junction Gaps, and unlocked every Factor Gate!
+      </p>
+      <div class="result-box">
+        <div id="victory-score" class="result-equation">FINAL SCORE: 0</div>
+        <div id="victory-stats" class="result-meta"></div>
+      </div>
+      <button id="btn-play-again" class="cta-primary">RUN YARD AGAIN</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

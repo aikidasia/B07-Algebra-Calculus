@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Relay Point Surveyor</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #06101b;
+      --panel-bg: rgba(7, 20, 34, 0.88);
+      --panel-border: rgba(0, 229, 255, 0.34);
+      --cyan: #00e5ff;
+      --emerald: #00ff9d;
+      --amber: #ffb84d;
+      --danger: #ff4466;
+      --text-main: #e8f7ff;
+      --text-muted: #8cb4cc;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', system-ui, sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* HUD Overlay */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding:
+        max(12px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-right))
+        max(12px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
+    }
+
+    #hud-layer.hidden {
+      display: none;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: nowrap;
+    }
+
+    .hud-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(0, 229, 255, 0.14);
+      padding: 8px 14px;
+    }
+
+    .mission-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      max-width: min(640px, 60vw);
+      margin-left: 44px; /* clear host top-left menu on mobile/editor */
+    }
+
+    .mission-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .mission-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: rgba(0, 229, 255, 0.16);
+      border: 1px solid rgba(0, 229, 255, 0.4);
+      color: var(--cyan);
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+    }
+
+    .mission-badge.bisector {
+      background: rgba(255, 184, 77, 0.18);
+      border-color: rgba(255, 184, 77, 0.5);
+      color: var(--amber);
+    }
+
+    .mission-objective {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.25;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+    }
+
+    .mission-objective .coord-a {
+      color: var(--cyan);
+      font-family: 'SpaceMono', monospace;
+      white-space: nowrap;
+      display: inline-block;
+    }
+
+    .mission-objective .coord-b {
+      color: var(--amber);
+      font-family: 'SpaceMono', monospace;
+      white-space: nowrap;
+      display: inline-block;
+    }
+
+    .mission-objective .ratio-hl {
+      color: var(--emerald);
+      font-family: 'SpaceMono', monospace;
+      white-space: nowrap;
+      display: inline-block;
+    }
+
+    .hud-right-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .stat-pill {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .stat-item {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      line-height: 1.15;
+    }
+
+    .stat-label {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .stat-value {
+      font-weight: 700;
+      color: var(--emerald);
+      font-size: 14px;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      appearance: none;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      border-radius: 8px;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 12px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(0, 229, 255, 0.14);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .icon-btn.active {
+      border-color: var(--emerald);
+      color: var(--emerald);
+      background: rgba(0, 255, 157, 0.14);
+    }
+
+    /* Bottom Telemetry Bar */
+    .hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .telemetry-bar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+    }
+
+    .cursor-readout {
+      color: var(--cyan);
+      font-weight: 700;
+      min-width: 112px;
+    }
+
+    .status-readout {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      color: var(--emerald);
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
+      flex-shrink: 0;
+    }
+
+    .status-readout.overload {
+      color: var(--danger);
+    }
+
+    .status-readout.overload .status-dot {
+      background: var(--danger);
+      box-shadow: 0 0 10px var(--danger);
+      animation: pulse-danger 0.6s infinite alternate;
+    }
+
+    @keyframes pulse-danger {
+      from { opacity: 0.45; transform: scale(0.85); }
+      to { opacity: 1; transform: scale(1.25); }
+    }
+
+    #btn-reset-breaker {
+      pointer-events: auto;
+      display: none;
+      appearance: none;
+      background: linear-gradient(135deg, #c92043, #ff4466);
+      border: 2px solid #ff9eb0;
+      color: #ffffff;
+      border-radius: 10px;
+      min-height: 46px;
+      padding: 10px 20px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(255, 68, 102, 0.65);
+      animation: breaker-glow 0.8s infinite alternate;
+    }
+
+    #btn-reset-breaker.visible {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #btn-reset-breaker:active {
+      transform: scale(0.96);
+    }
+
+    @keyframes breaker-glow {
+      from { box-shadow: 0 0 12px rgba(255, 68, 102, 0.5); }
+      to { box-shadow: 0 0 28px rgba(255, 68, 102, 0.95); }
+    }
+
+    /* Formula Reference Drawer */
+    #hint-drawer {
+      position: fixed;
+      right: max(14px, env(safe-area-inset-right));
+      top: 76px;
+      z-index: 15;
+      width: min(330px, calc(100vw - 28px));
+      background: rgba(6, 18, 32, 0.95);
+      border: 1px solid rgba(0, 229, 255, 0.45);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+      pointer-events: auto;
+      display: none;
+    }
+
+    #hint-drawer.visible {
+      display: block;
+    }
+
+    #hint-drawer h3 {
+      margin: 0 0 8px 0;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--cyan);
+    }
+
+    .formula-box {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--text-main);
+      background: rgba(0, 229, 255, 0.08);
+      border: 1px solid rgba(0, 229, 255, 0.22);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+    }
+
+    .hint-note {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      margin: 0;
+    }
+
+    /* Modals (Title, Level Complete, Campaign Complete) */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(6, 18, 32, 0.48), rgba(4, 10, 18, 0.82));
+      pointer-events: auto;
+    }
+
+    .overlay-screen.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: min(500px, 94vw);
+      background: rgba(7, 20, 35, 0.92);
+      border: 1px solid rgba(0, 229, 255, 0.45);
+      border-radius: 16px;
+      padding: 26px 28px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(0, 229, 255, 0.2);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .brand-tag {
+      display: inline-block;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--emerald);
+      background: rgba(0, 255, 157, 0.12);
+      border: 1px solid rgba(0, 255, 157, 0.35);
+      border-radius: 999px;
+      padding: 4px 12px;
+      margin-bottom: 12px;
+    }
+
+    .modal-title {
+      margin: 0 0 10px 0;
+      font-size: clamp(28px, 5vw, 40px);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1.1;
+      color: #ffffff;
+      text-shadow: 0 0 24px rgba(0, 229, 255, 0.45);
+    }
+
+    .modal-subtitle {
+      margin: 0 0 20px 0;
+      font-size: 15px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 16px 0 22px 0;
+    }
+
+    .summary-cell {
+      background: rgba(0, 229, 255, 0.08);
+      border: 1px solid rgba(0, 229, 255, 0.22);
+      border-radius: 10px;
+      padding: 10px 8px;
+    }
+
+    .summary-cell .s-lbl {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .summary-cell .s-val {
+      font-family: 'SpaceMono', monospace;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--cyan);
+    }
+
+    .summary-cell .s-val.emerald {
+      color: var(--emerald);
+    }
+
+    .primary-btn {
+      appearance: none;
+      background: linear-gradient(135deg, #00b8d4, #00e5a0);
+      border: none;
+      color: #04131d;
+      border-radius: 10px;
+      min-height: 48px;
+      padding: 12px 28px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 24px rgba(0, 229, 255, 0.35);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.1);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.96);
+    }
+
+    .controls-hint {
+      margin-top: 14px;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: 'SpaceMono', monospace;
+    }
+
+    @media (max-width: 860px) {
+      .mission-panel {
+        max-width: 64vw;
+        padding: 6px 10px;
+      }
+      .mission-objective {
+        font-size: 13px;
+      }
+      .hud-card {
+        padding: 6px 10px;
+      }
+      .telemetry-bar {
+        font-size: 12px;
+        gap: 10px;
+      }
+      .modal-card {
+        padding: 18px 20px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      #hud-layer {
+        padding: 6px 10px;
+      }
+      .mission-panel {
+        margin-left: 48px;
+      }
+      .mission-meta {
+        font-size: 10px;
+      }
+      .mission-objective {
+        font-size: 12px;
+      }
+      .icon-btn {
+        min-height: 38px;
+        min-width: 38px;
+        font-size: 12px;
+      }
+      .modal-card {
+        padding: 14px 18px;
+      }
+      .modal-title {
+        font-size: 24px;
+      }
+      .modal-subtitle {
+        font-size: 13px;
+        margin-bottom: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Live Gameplay HUD -->
+  <div id="hud-layer" class="hidden">
+    <div class="hud-top">
+      <div class="hud-card mission-panel">
+        <div class="mission-meta">
+          <span id="hud-level-label">SECTOR 01 / 08</span>
+          <span id="hud-mode-badge" class="mission-badge">MIDPOINT 1:1</span>
+        </div>
+        <div id="hud-objective" class="mission-objective">
+          Place repeater at exact midpoint between A(-4,-2) and B(4,2)
+        </div>
+      </div>
+
+      <div class="hud-right-group">
+        <div class="hud-card stat-pill">
+          <div class="stat-item">
+            <span class="stat-label">Score</span>
+            <span id="hud-score" class="stat-value">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Overloads</span>
+            <span id="hud-overloads" class="stat-value" style="color: var(--amber);">0</span>
+          </div>
+        </div>
+        <button id="btn-hint" class="icon-btn" type="button" aria-label="Toggle Formula Guide">?</button>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Audio">SFX</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="hud-card telemetry-bar">
+        <span id="hud-cursor" class="cursor-readout">GRID (0, 0)</span>
+        <span id="hud-status" class="status-readout">
+          <span class="status-dot"></span>
+          <span id="hud-status-text">SIGNAL READY</span>
+        </span>
+      </div>
+
+      <button id="btn-reset-breaker" type="button">
+        <span>⚡</span>
+        <span>RESET BREAKER</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Formula Reference Drawer -->
+  <div id="hint-drawer" role="region" aria-label="Surveyor Formula Guide">
+    <h3 id="hint-title">Surveyor Formula</h3>
+    <div id="hint-formula" class="formula-box"></div>
+    <p id="hint-note" class="hint-note"></p>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay" class="overlay-screen">
+    <div class="modal-card">
+      <div class="brand-tag">FIBER-OPTIC NETWORK SURVEYOR</div>
+      <h1 class="modal-title">RELAY POINT SURVEYOR</h1>
+      <p class="modal-subtitle">
+        Plot exact midpoints, weighted fractional partitions, and perpendicular-bisector corridors to link city hubs across the topographic grid.
+      </p>
+      <button id="btn-start" class="primary-btn" type="button">START SURVEY</button>
+      <div id="title-controls-hint" class="controls-hint">Click any grid intersection to deploy repeater</div>
+    </div>
+  </div>
+
+  <!-- Level Complete Overlay -->
+  <div id="complete-overlay" class="overlay-screen hidden">
+    <div class="modal-card">
+      <div id="complete-tag" class="brand-tag">FIBER LINK ESTABLISHED</div>
+      <h2 id="complete-title" class="modal-title" style="font-size: 30px;">SECTOR ONLINE</h2>
+      <p id="complete-desc" class="modal-subtitle">
+        Cities linked and holographic urban cores expanded.
+      </p>
+      <div class="summary-grid">
+        <div class="summary-cell">
+          <div class="s-lbl">Solution</div>
+          <div id="sum-coord" class="s-val">(0, 0)</div>
+        </div>
+        <div class="summary-cell">
+          <div class="s-lbl">Level Bonus</div>
+          <div id="sum-bonus" class="s-val emerald">+1500</div>
+        </div>
+        <div class="summary-cell">
+          <div class="s-lbl">Overloads</div>
+          <div id="sum-overloads" class="s-val" style="color: var(--amber);">0</div>
+        </div>
+      </div>
+      <button id="btn-next-level" class="primary-btn" type="button">NEXT SECTOR</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

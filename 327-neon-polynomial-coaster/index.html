@@ -1,0 +1,873 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Neon Polynomial Coaster</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-navy: #07122a;
+      --plate-bg: rgba(9, 21, 48, 0.88);
+      --plate-border: rgba(56, 224, 255, 0.45);
+      --cyan: #38e8ff;
+      --magenta: #ff47b6;
+      --gold: #ffd447;
+      --emerald: #38f29e;
+      --coral: #ff5c6c;
+      --text-main: #eef7ff;
+      --text-muted: #9ac4e8;
+      --font-ui: 'ChakraPetch', system-ui, sans-serif;
+      --font-math: 'SpaceMono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-navy);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Overlay shell */
+    .ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding:
+        max(10px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-right))
+        max(10px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
+    }
+
+    .ui-layer.hidden,
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top Blueprint HUD */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .top-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .plate {
+      background: var(--plate-bg);
+      border: 1.5px solid var(--plate-border);
+      border-radius: 10px;
+      box-shadow: 0 4px 18px rgba(0, 8, 28, 0.55), inset 0 1px 0 rgba(120, 230, 255, 0.14);
+      backdrop-filter: blur(6px);
+    }
+
+    .level-badge {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 12px;
+    }
+
+    .level-tag {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--cyan);
+      text-transform: uppercase;
+    }
+
+    .level-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      letter-spacing: 0.02em;
+    }
+
+    .goal-pill {
+      padding: 6px 12px;
+      font-size: 13px;
+      color: var(--text-muted);
+      max-width: 440px;
+      line-height: 1.25;
+    }
+
+    .goal-pill strong {
+      color: var(--gold);
+    }
+
+    .score-pill {
+      padding: 6px 12px;
+      font-family: var(--font-math);
+      font-size: 14px;
+      color: var(--gold);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      min-width: 40px;
+      min-height: 40px;
+      padding: 6px 12px;
+      border-radius: 9px;
+      border: 1.5px solid var(--plate-border);
+      background: var(--plate-bg);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(18, 42, 88, 0.94);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Feedback Banner */
+    .feedback-wrap {
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+      margin-top: 6px;
+    }
+
+    .feedback-banner {
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-align: center;
+      background: rgba(12, 24, 54, 0.92);
+      border: 1.5px solid var(--cyan);
+      color: var(--text-main);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      max-width: min(92vw, 640px);
+    }
+
+    .feedback-banner.warn {
+      border-color: var(--coral);
+      color: #ffd7dc;
+      background: rgba(54, 14, 30, 0.92);
+    }
+
+    .feedback-banner.ok {
+      border-color: var(--emerald);
+      color: #d6ffea;
+      background: rgba(10, 44, 36, 0.92);
+    }
+
+    .feedback-banner.empty {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+
+    /* Bottom Blueprint Console */
+    .console-bar {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      flex-wrap: nowrap;
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    .console-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .sign-btn {
+      min-width: 48px;
+      min-height: 44px;
+      padding: 4px 12px;
+      border-radius: 9px;
+      border: 2px solid var(--cyan);
+      background: rgba(12, 36, 76, 0.95);
+      color: var(--cyan);
+      font-family: var(--font-math);
+      font-size: 20px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      transition: transform 0.1s ease, box-shadow 0.15s ease;
+    }
+
+    .sign-btn.neg {
+      border-color: var(--magenta);
+      color: var(--magenta);
+    }
+
+    .sign-btn span.sub {
+      font-family: var(--font-ui);
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .sign-btn:active {
+      transform: scale(0.95);
+    }
+
+    .degree-chip {
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: rgba(10, 26, 58, 0.9);
+      border: 1px solid rgba(154, 196, 232, 0.3);
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.2;
+      text-align: center;
+      color: var(--text-muted);
+    }
+
+    .degree-chip .val {
+      display: block;
+      font-family: var(--font-math);
+      font-size: 13px;
+      color: var(--gold);
+    }
+
+    /* Interactive Equation Strip */
+    .equation-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+      min-width: 0;
+      overflow-x: auto;
+      padding: 2px 4px;
+      scrollbar-width: none;
+    }
+    .equation-strip::-webkit-scrollbar {
+      display: none;
+    }
+
+    .eq-prefix {
+      font-family: var(--font-math);
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-main);
+      white-space: nowrap;
+      margin-right: 2px;
+    }
+
+    .factor-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px 5px;
+      border-radius: 9px;
+      background: rgba(14, 34, 72, 0.95);
+      border: 1.5px solid var(--cyan);
+      flex-shrink: 0;
+    }
+
+    .factor-pill.even {
+      border-color: var(--magenta);
+      background: rgba(44, 14, 58, 0.9);
+    }
+
+    .nudge-btn {
+      width: 28px;
+      height: 32px;
+      border: none;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      font-family: var(--font-math);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .nudge-btn:hover {
+      background: rgba(56, 232, 255, 0.24);
+    }
+
+    .nudge-btn:active {
+      transform: scale(0.92);
+    }
+
+    .factor-expr {
+      font-family: var(--font-math);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+      padding: 0 3px;
+      white-space: nowrap;
+    }
+
+    .mult-btn {
+      min-width: 58px;
+      height: 32px;
+      padding: 0 6px;
+      border: 1px solid rgba(56, 232, 255, 0.5);
+      border-radius: 6px;
+      background: rgba(56, 232, 255, 0.16);
+      color: var(--cyan);
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .factor-pill.even .mult-btn {
+      border-color: rgba(255, 71, 182, 0.6);
+      background: rgba(255, 71, 182, 0.2);
+      color: #ff8cd2;
+    }
+
+    .del-root-btn {
+      width: 24px;
+      height: 32px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .del-root-btn:hover {
+      color: var(--coral);
+    }
+
+    .add-root-btn {
+      min-height: 38px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1.5px dashed rgba(56, 232, 255, 0.55);
+      background: rgba(56, 232, 255, 0.08);
+      color: var(--cyan);
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .add-root-btn:hover {
+      background: rgba(56, 232, 255, 0.18);
+    }
+
+    .console-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .launch-btn {
+      min-width: 128px;
+      min-height: 44px;
+      padding: 8px 18px;
+      border-radius: 10px;
+      border: 2px solid var(--gold);
+      background: linear-gradient(135deg, #ff7b00 0%, #ff2e93 100%);
+      color: #ffffff;
+      font-family: var(--font-ui);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 18px rgba(255, 71, 182, 0.45);
+      transition: transform 0.1s ease, box-shadow 0.15s ease;
+    }
+
+    .launch-btn:hover {
+      box-shadow: 0 0 24px rgba(255, 212, 71, 0.65);
+    }
+
+    .launch-btn:active {
+      transform: scale(0.96);
+    }
+
+    .launch-btn.riding {
+      border-color: var(--cyan);
+      background: linear-gradient(135deg, #163b7a 0%, #2359a8 100%);
+      box-shadow: 0 0 14px rgba(56, 232, 255, 0.35);
+    }
+
+    /* Title Screen Overlay */
+    .title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 45%, rgba(7, 18, 42, 0.35) 0%, rgba(5, 12, 30, 0.78) 100%);
+      pointer-events: auto;
+    }
+
+    .title-card {
+      max-width: 560px;
+      width: 100%;
+      padding: 26px 28px;
+      text-align: center;
+      border-radius: 16px;
+      background: rgba(7, 19, 46, 0.86);
+      border: 2px solid var(--cyan);
+      box-shadow: 0 12px 42px rgba(0, 6, 24, 0.72), 0 0 28px rgba(56, 232, 255, 0.22);
+      backdrop-filter: blur(8px);
+    }
+
+    .title-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 6px;
+    }
+
+    .title-heading {
+      margin: 0;
+      font-size: clamp(28px, 5vw, 44px);
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: 0.03em;
+      color: #ffffff;
+      text-shadow: 0 0 18px rgba(56, 232, 255, 0.65), 0 3px 0 rgba(255, 71, 182, 0.55);
+    }
+
+    .title-sub {
+      margin: 12px auto 18px;
+      font-size: 15px;
+      line-height: 1.4;
+      color: var(--text-muted);
+      max-width: 440px;
+    }
+
+    .title-legend {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .legend-chip {
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(16, 36, 76, 0.9);
+      border: 1px solid rgba(56, 232, 255, 0.4);
+      color: var(--text-main);
+    }
+
+    .legend-chip.bounce {
+      border-color: rgba(255, 71, 182, 0.6);
+      color: #ff9fd9;
+    }
+
+    .legend-chip.end {
+      border-color: rgba(255, 212, 71, 0.55);
+      color: var(--gold);
+    }
+
+    .start-cta {
+      min-width: 210px;
+      min-height: 52px;
+      padding: 12px 28px;
+      border-radius: 12px;
+      border: 2px solid var(--gold);
+      background: linear-gradient(135deg, #ff7b00 0%, #ff2e93 100%);
+      color: #ffffff;
+      font-family: var(--font-ui);
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(255, 71, 182, 0.55);
+      transition: transform 0.12s ease, box-shadow 0.15s ease;
+    }
+
+    .start-cta:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 32px rgba(255, 212, 71, 0.72);
+    }
+
+    .start-cta:active {
+      transform: scale(0.96);
+    }
+
+    /* Modals (Level Select & Approved) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(4, 11, 28, 0.7);
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 560px;
+      padding: 20px 22px;
+      border-radius: 14px;
+      background: rgba(9, 22, 52, 0.96);
+      border: 2px solid var(--cyan);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--gold);
+      letter-spacing: 0.04em;
+    }
+
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+
+    .lvl-card {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(56, 232, 255, 0.4);
+      background: rgba(14, 34, 72, 0.9);
+      color: var(--text-main);
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-family: var(--font-ui);
+    }
+
+    .lvl-card:hover:not(:disabled) {
+      border-color: var(--gold);
+      background: rgba(24, 52, 102, 0.95);
+    }
+
+    .lvl-card.active {
+      border-color: var(--gold);
+      box-shadow: 0 0 12px rgba(255, 212, 71, 0.3);
+    }
+
+    .lvl-card.cleared {
+      border-color: var(--emerald);
+    }
+
+    .lvl-card:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .lvl-card .num {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--cyan);
+      letter-spacing: 0.08em;
+    }
+
+    .lvl-card .name {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .lvl-card .status {
+      font-size: 12px;
+      color: var(--emerald);
+      font-weight: 700;
+    }
+
+    /* Approved Action Dock (floats cleanly above bottom console) */
+    .approved-dock {
+      position: fixed;
+      left: 50%;
+      bottom: max(82px, calc(env(safe-area-inset-bottom) + 74px));
+      transform: translateX(-50%);
+      z-index: 28;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 18px;
+      border-radius: 14px;
+      background: rgba(8, 22, 50, 0.94);
+      border: 2px solid var(--emerald);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65);
+      pointer-events: auto;
+    }
+
+    .approved-msg {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-right: 4px;
+    }
+
+    .approved-msg small {
+      display: block;
+      font-family: var(--font-math);
+      font-size: 12px;
+      color: var(--gold);
+    }
+
+    .next-btn {
+      min-height: 44px;
+      padding: 8px 18px;
+      border-radius: 10px;
+      border: 2px solid var(--gold);
+      background: linear-gradient(135deg, #16b877 0%, #1094c7 100%);
+      color: #ffffff;
+      font-family: var(--font-ui);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    /* Compact phone / narrow editor responsiveness */
+    @media (max-width: 900px) {
+      .goal-pill {
+        display: none;
+      }
+      .console-bar {
+        padding: 6px 8px;
+        gap: 6px;
+      }
+      .degree-chip {
+        display: none;
+      }
+      .launch-btn {
+        min-width: 96px;
+        padding: 6px 12px;
+        font-size: 14px;
+      }
+    }
+
+    @media (max-height: 440px) {
+      .ui-layer {
+        padding: 6px 10px;
+      }
+      .level-badge {
+        padding: 4px 9px;
+      }
+      .level-name {
+        font-size: 14px;
+      }
+      .title-card {
+        padding: 14px 18px;
+      }
+      .title-sub {
+        margin: 8px auto 12px;
+        font-size: 13px;
+      }
+      .title-legend {
+        margin-bottom: 12px;
+      }
+      .start-cta {
+        min-height: 44px;
+        font-size: 17px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay" class="title-overlay">
+    <div class="title-card">
+      <div class="title-kicker">Algebra 2 · Blueprint Track Lab</div>
+      <h1 class="title-heading">NEON POLYNOMIAL COASTER</h1>
+      <p class="title-sub">
+        Shape glowing polynomial rollercoasters! Tune the leading sign, drag roots along the ground line, and pick odd crossings or even bounces to thread every gate.
+      </p>
+      <div class="title-legend">
+        <span class="legend-chip end">+ / − End Behavior</span>
+        <span class="legend-chip">Odd (¹) Crosses Ground</span>
+        <span class="legend-chip bounce">Even (²) Bounces Pad</span>
+      </div>
+      <button id="start-btn" class="start-cta" type="button">START DESIGNING</button>
+    </div>
+  </div>
+
+  <!-- Gameplay HUD Overlay -->
+  <div id="hud-layer" class="ui-layer hidden">
+    <div>
+      <div class="top-bar">
+        <div class="top-group">
+          <div class="plate level-badge">
+            <span id="hud-level-tag" class="level-tag">LVL 1/6</span>
+            <span id="hud-level-name" class="level-name">First Drop</span>
+          </div>
+          <div id="hud-goal-pill" class="plate goal-pill">
+            Match entry/exit heights and thread all gates.
+          </div>
+        </div>
+
+        <div class="top-group">
+          <div class="plate score-pill">
+            <span>★</span>
+            <span id="hud-score">0</span>
+          </div>
+          <button id="btn-levels" class="icon-btn" type="button" title="Select Blueprint">BLUEPRINTS</button>
+          <button id="btn-reset" class="icon-btn" type="button" title="Reset Track">RESET</button>
+          <button id="btn-mute" class="icon-btn" type="button" title="Toggle Audio">SFX ON</button>
+        </div>
+      </div>
+
+      <div class="feedback-wrap">
+        <div id="feedback-banner" class="feedback-banner empty"></div>
+      </div>
+    </div>
+
+    <div class="plate console-bar">
+      <div class="console-left">
+        <button id="btn-sign" class="sign-btn" type="button" title="Toggle Leading Sign (+ / -)">
+          <span id="sign-symbol">+</span>
+          <span class="sub">SIGN</span>
+        </button>
+        <div class="degree-chip">
+          <span>DEGREE</span>
+          <span id="degree-val" class="val">1 · ODD</span>
+        </div>
+      </div>
+
+      <div id="equation-strip" class="equation-strip">
+        <span class="eq-prefix">y =</span>
+      </div>
+
+      <div class="console-right">
+        <button id="btn-launch" class="launch-btn" type="button">LAUNCH</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Approved Action Dock -->
+  <div id="approved-dock" class="approved-dock hidden">
+    <div class="approved-msg">
+      <span id="approved-title">BLUEPRINT APPROVED!</span>
+      <small id="approved-eq">y = -(x - 1)</small>
+    </div>
+    <button id="btn-next-level" class="next-btn" type="button">NEXT BLUEPRINT</button>
+  </div>
+
+  <!-- Level Select Modal -->
+  <div id="levels-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title">BLUEPRINT CATALOG</h2>
+        <button id="btn-close-levels" class="icon-btn" type="button">CLOSE</button>
+      </div>
+      <div id="level-grid" class="level-grid"></div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

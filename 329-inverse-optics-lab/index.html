@@ -1,0 +1,1080 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Inverse Optics Lab</title>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #060d18;
+      --glass-bg: rgba(11, 22, 40, 0.78);
+      --glass-border: rgba(130, 185, 240, 0.22);
+      --amber: #ffaa33;
+      --amber-soft: rgba(255, 170, 51, 0.16);
+      --cyan: #26e0f5;
+      --cyan-soft: rgba(38, 224, 245, 0.15);
+      --gold: #f4c553;
+      --green: #4ade80;
+      --red: #ff4d6d;
+      --text-main: #eaf3ff;
+      --text-dim: #9ab3cf;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'SpaceMono', monospace;
+      user-select: none;
+    }
+
+    .app-shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+
+    /* TOP HUD BAR */
+    .top-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 18px;
+      background: rgba(7, 15, 29, 0.88);
+      border-bottom: 1px solid var(--glass-border);
+      backdrop-filter: blur(10px);
+      z-index: 10;
+      flex-shrink: 0;
+    }
+
+    .brand-cluster {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .prism-mark {
+      width: 24px;
+      height: 24px;
+      border: 2px solid var(--gold);
+      transform: rotate(45deg);
+      box-shadow: 0 0 12px rgba(244, 197, 83, 0.45);
+      flex-shrink: 0;
+      position: relative;
+    }
+    .prism-mark::after {
+      content: '';
+      position: absolute;
+      inset: 4px;
+      background: linear-gradient(135deg, var(--amber), var(--cyan));
+      opacity: 0.85;
+    }
+
+    .brand-title {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 18px;
+      letter-spacing: 0.08em;
+      color: #fff;
+      white-space: nowrap;
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: nowrap;
+    }
+
+    .hud-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 11px;
+      border-radius: 8px;
+      background: rgba(16, 31, 56, 0.72);
+      border: 1px solid rgba(130, 185, 240, 0.2);
+      font-size: 12px;
+    }
+
+    .hud-label {
+      color: var(--text-dim);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+    }
+
+    .hud-val {
+      font-weight: 700;
+      color: #fff;
+      font-size: 13px;
+    }
+    .hud-val.low {
+      color: var(--red);
+    }
+
+    .integrity-bar {
+      width: 68px;
+      height: 8px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+    .integrity-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, var(--cyan), var(--gold));
+      transition: width 0.25s ease;
+    }
+    .integrity-fill.warn {
+      background: linear-gradient(90deg, #ff9f2e, #f4c553);
+    }
+    .integrity-fill.danger {
+      background: var(--red);
+    }
+
+    .mute-btn {
+      padding: 6px 11px;
+      min-height: 34px;
+      border-radius: 8px;
+      border: 1px solid rgba(244, 197, 83, 0.35);
+      background: rgba(244, 197, 83, 0.1);
+      color: var(--gold);
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+    .mute-btn:hover {
+      background: rgba(244, 197, 83, 0.22);
+    }
+    .mute-btn.muted {
+      border-color: rgba(154, 179, 207, 0.3);
+      background: rgba(154, 179, 207, 0.08);
+      color: var(--text-dim);
+    }
+
+    /* MAIN WORKSPACE: LEFT DRAFTING CANVAS + RIGHT OPTICAL CONSOLE */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(320px, 410px);
+      gap: 14px;
+      padding: 14px 18px;
+    }
+
+    .canvas-stage {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      border-radius: 14px;
+      border: 1px solid var(--glass-border);
+      overflow: hidden;
+      background: #07101e;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 0 28px rgba(38, 224, 245, 0.05);
+    }
+
+    #drafting-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .canvas-legend {
+      position: absolute;
+      left: 14px;
+      bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: rgba(6, 13, 24, 0.82);
+      border: 1px solid rgba(130, 185, 240, 0.2);
+      font-size: 11px;
+      pointer-events: none;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+    .dot.amber { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+    .dot.gold { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+    .dot.cyan { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+
+    .inspect-hint {
+      position: absolute;
+      right: 14px;
+      bottom: 12px;
+      padding: 5px 10px;
+      border-radius: 7px;
+      background: rgba(6, 13, 24, 0.78);
+      border: 1px solid rgba(244, 197, 83, 0.22);
+      color: var(--text-dim);
+      font-size: 10px;
+      pointer-events: none;
+    }
+
+    .storm-badge {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: rgba(38, 224, 245, 0.16);
+      border: 1px solid rgba(38, 224, 245, 0.5);
+      color: #8cf3ff;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      pointer-events: none;
+    }
+
+    /* RIGHT CONSOLE */
+    .console-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .glass-card {
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      padding: 11px 13px;
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .glass-card.attention {
+      border-color: rgba(255, 170, 51, 0.65);
+      box-shadow: 0 0 18px rgba(255, 170, 51, 0.14);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-kicker {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      color: var(--gold);
+    }
+
+    .tier-subtitle {
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--text-dim);
+    }
+
+    .fx-equation {
+      padding: 9px 12px;
+      border-radius: 9px;
+      background: var(--amber-soft);
+      border: 1px solid rgba(255, 170, 51, 0.42);
+      color: #ffd48a;
+      font-size: 18px;
+      font-weight: 700;
+      text-align: center;
+      letter-spacing: 0.03em;
+    }
+
+    .hint-btn {
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid rgba(130, 185, 240, 0.3);
+      background: rgba(130, 185, 240, 0.1);
+      color: #c2dcf7;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      cursor: pointer;
+    }
+    .hint-btn:hover {
+      background: rgba(130, 185, 240, 0.22);
+    }
+
+    .hint-box {
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: rgba(244, 197, 83, 0.1);
+      border: 1px dashed rgba(244, 197, 83, 0.45);
+      color: #ffe299;
+      font-size: 11px;
+      line-height: 1.4;
+    }
+
+    /* DOMAIN RESTRICTION */
+    .req-badge {
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(255, 170, 51, 0.22);
+      border: 1px solid var(--amber);
+      color: #ffd080;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .domain-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .seg-btn {
+      flex: 1;
+      min-width: 62px;
+      min-height: 36px;
+      border-radius: 8px;
+      border: 1px solid rgba(130, 185, 240, 0.25);
+      background: rgba(14, 28, 50, 0.75);
+      color: var(--text-dim);
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .seg-btn.active {
+      background: rgba(255, 170, 51, 0.22);
+      border-color: var(--amber);
+      color: #ffe0a3;
+      font-weight: 700;
+    }
+
+    .bound-stepper {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      border-radius: 8px;
+      background: rgba(10, 20, 38, 0.85);
+      border: 1px solid rgba(255, 170, 51, 0.35);
+    }
+    .bound-stepper.disabled {
+      opacity: 0.38;
+      pointer-events: none;
+    }
+    .step-btn {
+      width: 28px;
+      height: 30px;
+      border: none;
+      border-radius: 6px;
+      background: rgba(255, 170, 51, 0.16);
+      color: #ffd48a;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .step-val {
+      min-width: 26px;
+      text-align: center;
+      font-size: 13px;
+      color: #fff;
+    }
+
+    /* EXPRESSION INPUT & KEYPAD */
+    .expr-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 9px;
+      background: rgba(6, 15, 28, 0.92);
+      border: 1.5px solid rgba(38, 224, 245, 0.45);
+    }
+    .expr-row:focus-within {
+      border-color: var(--cyan);
+      box-shadow: 0 0 14px rgba(38, 224, 245, 0.25);
+    }
+
+    .expr-prefix {
+      color: var(--cyan);
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    #expr-input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #fff;
+      font-family: 'SpaceMono', monospace;
+      font-size: 15px;
+      user-select: text;
+    }
+
+    .syntax-status {
+      font-size: 11px;
+      letter-spacing: 0.04em;
+    }
+    .syntax-status.neutral { color: var(--text-dim); }
+    .syntax-status.ok { color: var(--cyan); }
+    .syntax-status.error { color: var(--red); }
+
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 5px;
+    }
+
+    .key-btn {
+      min-height: 34px;
+      border-radius: 7px;
+      border: 1px solid rgba(130, 185, 240, 0.22);
+      background: rgba(16, 33, 58, 0.85);
+      color: #dceeff;
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.12s ease, transform 0.08s ease;
+    }
+    .key-btn:hover {
+      background: rgba(38, 224, 245, 0.18);
+      border-color: rgba(38, 224, 245, 0.5);
+    }
+    .key-btn:active {
+      transform: scale(0.95);
+    }
+    .key-btn.accent {
+      color: var(--cyan);
+      border-color: rgba(38, 224, 245, 0.32);
+    }
+    .key-btn.warn {
+      color: #ff99ad;
+      border-color: rgba(255, 77, 109, 0.35);
+    }
+
+    /* DUAL-STAGE SIGNAL BOX */
+    .signal-box {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto 1fr;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: rgba(6, 13, 24, 0.85);
+      border: 1px solid rgba(130, 185, 240, 0.22);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .signal-box.scanning {
+      border-color: var(--cyan);
+      box-shadow: 0 0 14px rgba(38, 224, 245, 0.25);
+    }
+    .signal-box.pass {
+      border-color: var(--green);
+      box-shadow: 0 0 16px rgba(74, 222, 128, 0.28);
+    }
+    .signal-box.fail {
+      border-color: var(--red);
+      box-shadow: 0 0 16px rgba(255, 77, 109, 0.32);
+    }
+
+    .sig-stage {
+      text-align: center;
+      padding: 4px 5px;
+      border-radius: 6px;
+      background: rgba(20, 38, 66, 0.65);
+    }
+    .sig-stage-lbl {
+      display: block;
+      font-size: 9px;
+      color: var(--text-dim);
+      margin-bottom: 2px;
+    }
+    .sig-stage-val {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff;
+      overflow-wrap: anywhere;
+    }
+    .sig-arrow {
+      color: var(--gold);
+      font-size: 13px;
+    }
+
+    .feedback-banner {
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      line-height: 1.35;
+      border: 1px solid rgba(130, 185, 240, 0.2);
+      background: rgba(14, 28, 50, 0.65);
+      color: var(--text-dim);
+    }
+    .feedback-banner.ok {
+      border-color: rgba(74, 222, 128, 0.55);
+      background: rgba(74, 222, 128, 0.14);
+      color: #bbf7d0;
+    }
+    .feedback-banner.error {
+      border-color: rgba(255, 77, 109, 0.6);
+      background: rgba(255, 77, 109, 0.14);
+      color: #fecdd3;
+    }
+
+    .test-btn {
+      width: 100%;
+      min-height: 44px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #f4c553, #ff9f2e);
+      color: #08101c;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(244, 197, 83, 0.35);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .test-btn:hover {
+      filter: brightness(1.08);
+    }
+    .test-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* OVERLAYS (TITLE & VICTORY/GAMEOVER) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(4, 9, 18, 0.68);
+      backdrop-filter: blur(6px);
+      z-index: 30;
+    }
+
+    .overlay-card {
+      width: min(500px, 100%);
+      padding: 28px 30px;
+      border-radius: 18px;
+      background: rgba(9, 19, 36, 0.92);
+      border: 1px solid rgba(244, 197, 83, 0.45);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), 0 0 40px rgba(38, 224, 245, 0.12);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .overlay-badge {
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(244, 197, 83, 0.5);
+      background: rgba(244, 197, 83, 0.14);
+      color: var(--gold);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+    }
+    .overlay-badge.success {
+      border-color: rgba(74, 222, 128, 0.6);
+      background: rgba(74, 222, 128, 0.14);
+      color: var(--green);
+    }
+    .overlay-badge.danger {
+      border-color: rgba(255, 77, 109, 0.6);
+      background: rgba(255, 77, 109, 0.14);
+      color: #ff8fa3;
+    }
+
+    .overlay-title {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: clamp(28px, 4.5vw, 42px);
+      line-height: 1.08;
+      letter-spacing: 0.06em;
+      background: linear-gradient(90deg, #ffd180, #f4c553 50%, #67e8f9);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .overlay-desc {
+      font-size: 13px;
+      line-height: 1.55;
+      color: #c5d9ef;
+      max-width: 420px;
+    }
+
+    .overlay-pillars {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 4px 0;
+    }
+    .pillar {
+      padding: 8px 6px;
+      border-radius: 10px;
+      background: rgba(16, 33, 58, 0.72);
+      border: 1px solid rgba(130, 185, 240, 0.18);
+      font-size: 11px;
+      color: #d6e7fa;
+    }
+    .pillar strong {
+      display: block;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 12px;
+      margin-bottom: 2px;
+      color: var(--cyan);
+    }
+    .pillar.amber strong { color: var(--amber); }
+    .pillar.gold strong { color: var(--gold); }
+
+    .cta-btn {
+      min-width: 210px;
+      min-height: 48px;
+      padding: 12px 26px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #26e0f5, #f4c553);
+      color: #06101d;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      box-shadow: 0 8px 26px rgba(38, 224, 245, 0.35);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+    .cta-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .end-stats {
+      display: flex;
+      gap: 16px;
+      width: 100%;
+      justify-content: center;
+    }
+    .end-stat {
+      flex: 1;
+      padding: 10px;
+      border-radius: 10px;
+      background: rgba(16, 33, 58, 0.72);
+      border: 1px solid rgba(130, 185, 240, 0.2);
+    }
+    .end-stat span {
+      display: block;
+      font-size: 10px;
+      color: var(--text-dim);
+      margin-bottom: 4px;
+    }
+    .end-stat strong {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 24px;
+      color: var(--gold);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Hide gameplay HUD & console while on title screen so live canvas shines full-bleed */
+    .app-shell.on-title .top-hud,
+    .app-shell.on-title .console-panel,
+    .app-shell.on-title .canvas-legend,
+    .app-shell.on-title .inspect-hint {
+      display: none !important;
+    }
+    .app-shell.on-title .workspace {
+      grid-template-columns: 1fr;
+      padding: 0;
+    }
+    .app-shell.on-title .canvas-stage {
+      border: none;
+      border-radius: 0;
+    }
+
+    /* COMPACT LANDSCAPE PHONE & EDITOR PANE RESPONSIVE RULES */
+    @media (max-width: 900px) {
+      .top-hud {
+        padding: 6px 12px;
+        gap: 8px;
+      }
+      .brand-title {
+        font-size: 14px;
+      }
+      .hud-stats {
+        gap: 6px;
+      }
+      .hud-pill {
+        padding: 3px 7px;
+        gap: 5px;
+      }
+      .integrity-bar {
+        width: 42px;
+      }
+      .workspace {
+        grid-template-columns: minmax(0, 1.05fr) minmax(300px, 370px);
+        gap: 8px;
+        padding: 8px 10px;
+      }
+      .glass-card {
+        padding: 7px 9px;
+        gap: 5px;
+      }
+      .fx-equation {
+        font-size: 14px;
+        padding: 5px 8px;
+      }
+      .inspect-hint {
+        display: none;
+      }
+    }
+
+    @media (max-height: 440px) {
+      .overlay {
+        padding: 10px;
+      }
+      .overlay-card {
+        padding: 14px 20px;
+        gap: 8px;
+      }
+      .overlay-title {
+        font-size: 26px;
+      }
+      .overlay-desc {
+        font-size: 11px;
+        line-height: 1.35;
+      }
+      .pillar {
+        padding: 5px 6px;
+        font-size: 10px;
+      }
+      .cta-btn {
+        min-height: 40px;
+        padding: 8px 20px;
+        font-size: 15px;
+      }
+      .top-hud {
+        padding: 4px 10px;
+      }
+      .mute-btn {
+        min-height: 26px;
+        padding: 3px 8px;
+        font-size: 10px;
+      }
+      .workspace {
+        padding: 6px 8px;
+        gap: 8px;
+        grid-template-columns: minmax(0, 1fr) minmax(320px, 390px);
+      }
+      .console-panel {
+        gap: 4px;
+        overflow-y: auto;
+      }
+      .glass-card {
+        padding: 4px 7px;
+        gap: 3px;
+        border-radius: 8px;
+      }
+      .card-kicker {
+        font-size: 9px;
+      }
+      .tier-subtitle {
+        display: none;
+      }
+      .fx-equation {
+        font-size: 13px;
+        padding: 3px 6px;
+      }
+      .seg-btn {
+        min-height: 24px;
+        font-size: 10px;
+      }
+      .step-btn {
+        width: 22px;
+        height: 22px;
+      }
+      .expr-row {
+        padding: 2px 7px;
+      }
+      .expr-prefix, #expr-input {
+        font-size: 12px;
+      }
+      .keypad {
+        gap: 2px;
+      }
+      .key-btn {
+        min-height: 21px;
+        font-size: 10px;
+        border-radius: 4px;
+      }
+      .signal-box {
+        padding: 3px 5px;
+      }
+      .sig-stage {
+        padding: 1px 4px;
+      }
+      .sig-stage-lbl {
+        font-size: 8px;
+        margin-bottom: 0;
+      }
+      .sig-stage-val {
+        font-size: 10px;
+      }
+      .feedback-banner {
+        display: none;
+      }
+      .test-btn {
+        min-height: 28px;
+        font-size: 12px;
+        border-radius: 7px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(210px, 44%) 1fr;
+      }
+      .brand-title {
+        display: none;
+      }
+      .overlay-pillars {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell on-title">
+    <!-- TOP HUD -->
+    <header class="top-hud">
+      <div class="brand-cluster">
+        <div class="prism-mark" aria-hidden="true"></div>
+        <h1 class="brand-title">INVERSE OPTICS LAB</h1>
+      </div>
+
+      <div class="hud-stats">
+        <div class="hud-pill">
+          <span class="hud-label">TIER</span>
+          <span id="hud-tier" class="hud-val">1 / 8</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">MIRROR</span>
+          <div class="integrity-bar">
+            <div id="hud-integrity-fill" class="integrity-fill"></div>
+          </div>
+          <span id="hud-integrity-pct" class="hud-val">100%</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">TIME</span>
+          <span id="hud-timer" class="hud-val">1:30</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score" class="hud-val">0</span>
+        </div>
+        <button id="mute-btn" class="mute-btn" type="button">AUDIO ON</button>
+      </div>
+    </header>
+
+    <!-- MAIN DRAFTING WORKSPACE -->
+    <main class="workspace">
+      <section class="canvas-stage">
+        <canvas id="drafting-canvas"></canvas>
+        <div id="storm-badge" class="storm-badge hidden">SIGNAL STORM</div>
+        <div class="canvas-legend">
+          <span class="legend-item"><i class="dot amber"></i>f(x)</span>
+          <span class="legend-item"><i class="dot gold"></i>y = x</span>
+          <span class="legend-item"><i class="dot cyan"></i>f⁻¹(x)</span>
+        </div>
+        <div id="inspect-hint" class="inspect-hint">HOVER CURVE TO INSPECT (x, y) ↔ (y, x)</div>
+      </section>
+
+      <aside class="console-panel">
+        <!-- TARGET SIGNAL CARD -->
+        <div class="glass-card">
+          <div class="card-header">
+            <span id="tier-name" class="card-kicker">TIER 1 · LINEAR CALIBRATION</span>
+            <button id="hint-btn" class="hint-btn" type="button">SWAP HINT</button>
+          </div>
+          <p id="tier-subtitle" class="tier-subtitle">
+            Swap x and y, then isolate y to align the optical return beam.
+          </p>
+          <div id="fx-display" class="fx-equation">f(x) = 2x + 4</div>
+          <div id="hint-box" class="hint-box hidden"></div>
+        </div>
+
+        <!-- DOMAIN RESTRICTION CARD -->
+        <div id="domain-card" class="glass-card">
+          <div class="card-header">
+            <span class="card-kicker">DOMAIN RESTRICTION ON f(x)</span>
+            <span id="domain-req-badge" class="req-badge hidden">HLT REQUIRED</span>
+          </div>
+          <div class="domain-row">
+            <button id="dom-all" class="seg-btn active" type="button">ALL ℝ</button>
+            <button id="dom-gte" class="seg-btn" type="button">x ≥ h</button>
+            <button id="dom-lte" class="seg-btn" type="button">x ≤ h</button>
+            <div id="dom-bound-wrap" class="bound-stepper disabled">
+              <button id="dom-dec" class="step-btn" type="button" aria-label="Decrease bound">−</button>
+              <span id="dom-bound-val" class="step-val">0</span>
+              <button id="dom-inc" class="step-btn" type="button" aria-label="Increase bound">+</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- INVERSE BUILDER CARD -->
+        <div class="glass-card">
+          <div class="card-header">
+            <span class="card-kicker">ALGEBRAIC INVERSE BUILDER</span>
+            <span id="syntax-status" class="syntax-status neutral">AWAITING EXPRESSION</span>
+          </div>
+          <div class="expr-row">
+            <span class="expr-prefix">f⁻¹(x) =</span>
+            <input id="expr-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. (x - 4) / 2" aria-label="Inverse function expression">
+          </div>
+          <div class="keypad">
+            <button class="key-btn accent" type="button" data-token="x">x</button>
+            <button class="key-btn" type="button" data-token="+">+</button>
+            <button class="key-btn" type="button" data-token="-">−</button>
+            <button class="key-btn" type="button" data-token="*">×</button>
+            <button class="key-btn" type="button" data-token="/">÷</button>
+            <button class="key-btn warn" type="button" data-token="BACK">←</button>
+
+            <button class="key-btn" type="button" data-token="(">(</button>
+            <button class="key-btn" type="button" data-token=")">)</button>
+            <button class="key-btn accent" type="button" data-token="sqrt(">√(</button>
+            <button class="key-btn accent" type="button" data-token="cbrt(">∛(</button>
+            <button class="key-btn accent" type="button" data-token="^2">x²</button>
+            <button class="key-btn warn" type="button" data-token="CLR">CLR</button>
+          </div>
+        </div>
+
+        <!-- DUAL-STAGE SIGNAL BOX & TEST CTA -->
+        <div class="glass-card">
+          <div class="card-header">
+            <span class="card-kicker">DUAL-STAGE SIGNAL BOX</span>
+          </div>
+          <div id="signal-box" class="signal-box">
+            <div class="sig-stage">
+              <span class="sig-stage-lbl">INPUT</span>
+              <span id="sig-in" class="sig-stage-val">x</span>
+            </div>
+            <span class="sig-arrow">→</span>
+            <div class="sig-stage">
+              <span class="sig-stage-lbl">STAGE 1: f⁻¹</span>
+              <span id="sig-mid" class="sig-stage-val">f⁻¹(x)</span>
+            </div>
+            <span class="sig-arrow">→</span>
+            <div class="sig-stage">
+              <span class="sig-stage-lbl">STAGE 2: f</span>
+              <span id="sig-out" class="sig-stage-val">f(f⁻¹(x))</span>
+            </div>
+          </div>
+          <div id="feedback-banner" class="feedback-banner">
+            Construct f⁻¹(x) and press TEST SIGNAL.
+          </div>
+          <button id="test-btn" class="test-btn" type="button">TEST SIGNAL</button>
+        </div>
+      </aside>
+    </main>
+
+    <!-- TITLE SCREEN OVERLAY -->
+    <div id="title-overlay" class="overlay">
+      <div class="overlay-card">
+        <span class="overlay-badge">ALGEBRA 2 · CRYPTOGRAPHIC OPTICS</span>
+        <h2 class="overlay-title">INVERSE OPTICS LAB</h2>
+        <p class="overlay-desc">
+          Reverse scrambled signals by reflecting amber curves across the glowing 45° crystal mirror
+          <strong>y = x</strong>. Restrict parabola domains to pass the Horizontal Line Test and lock in
+          <strong>f(f⁻¹(x)) = x</strong>.
+        </p>
+        <div class="overlay-pillars">
+          <div class="pillar amber">
+            <strong>1. SWAP (x, y)</strong>
+            Inspect live coordinates across y = x
+          </div>
+          <div class="pillar gold">
+            <strong>2. RESTRICT</strong>
+            Clamp parabolas to stay 1-to-1
+          </div>
+          <div class="pillar">
+            <strong>3. VERIFY</strong>
+            Fire the dual-stage signal box
+          </div>
+        </div>
+        <button id="start-btn" class="cta-btn" type="button">ENTER OPTICS LAB</button>
+      </div>
+    </div>
+
+    <!-- VICTORY / GAMEOVER OVERLAY -->
+    <div id="end-overlay" class="overlay hidden">
+      <div class="overlay-card">
+        <span id="end-badge" class="overlay-badge">CALIBRATION COMPLETE</span>
+        <h2 id="end-title" class="overlay-title">OPTICAL ARRAY ALIGNED</h2>
+        <p id="end-desc" class="overlay-desc"></p>
+        <div class="end-stats">
+          <div class="end-stat">
+            <span>FINAL SCORE</span>
+            <strong id="end-score">0</strong>
+          </div>
+          <div class="end-stat">
+            <span>BEST SCORE</span>
+            <strong id="end-best">0</strong>
+          </div>
+        </div>
+        <button id="end-action-btn" class="cta-btn" type="button">PLAY AGAIN</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Asymptote Canyon</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Audiowide';
+      src: url('assets/fonts/Audiowide-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #060917;
+      color: #e8f7ff;
+      font-family: 'Chakra Petch', system-ui, sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Diegetic Cyberpunk UI Overlay */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Bar */
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: rgba(8, 14, 34, 0.84);
+      border: 1px solid rgba(56, 232, 255, 0.45);
+      border-radius: 6px;
+      padding: 6px 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6), inset 0 0 12px rgba(56, 232, 255, 0.08);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-label {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: #79b8d4;
+      text-transform: uppercase;
+    }
+
+    .hud-val {
+      font-family: 'Audiowide', sans-serif;
+      font-size: 16px;
+      color: #38e8ff;
+      text-shadow: 0 0 8px rgba(56, 232, 255, 0.5);
+    }
+
+    .hud-val.gold {
+      color: #ffd15c;
+      text-shadow: 0 0 8px rgba(255, 209, 92, 0.5);
+    }
+
+    /* Math fraction display */
+    .math-fn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 15px;
+      color: #f0fbff;
+      font-weight: 700;
+    }
+
+    .math-frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1.15;
+      vertical-align: middle;
+    }
+
+    .math-num {
+      padding: 0 4px 2px;
+      border-bottom: 1.5px solid #38e8ff;
+      font-size: 14px;
+    }
+
+    .math-den {
+      padding: 2px 4px 0;
+      font-size: 14px;
+    }
+
+    /* Shields */
+    .shield-bars {
+      display: flex;
+      gap: 4px;
+    }
+
+    .shield-pip {
+      width: 16px;
+      height: 10px;
+      border-radius: 2px;
+      background: #38e8ff;
+      box-shadow: 0 0 8px rgba(56, 232, 255, 0.8);
+      transform: skewX(-16deg);
+      transition: opacity 0.2s, background 0.2s;
+    }
+
+    .shield-pip.lost {
+      background: rgba(255, 59, 92, 0.25);
+      box-shadow: none;
+      border: 1px solid rgba(255, 59, 92, 0.5);
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 6px 12px;
+      background: rgba(8, 14, 34, 0.86);
+      border: 1px solid rgba(56, 232, 255, 0.55);
+      border-radius: 6px;
+      color: #e8f7ff;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.1s, border-color 0.15s, background 0.15s;
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      border-color: #ffd15c;
+      background: rgba(18, 32, 68, 0.95);
+      outline: none;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Progress bar under HUD */
+    #sector-progress-wrap {
+      width: min(320px, 46vw);
+      height: 6px;
+      background: rgba(8, 14, 34, 0.8);
+      border: 1px solid rgba(56, 232, 255, 0.35);
+      border-radius: 99px;
+      overflow: hidden;
+      margin: 6px auto 0;
+    }
+
+    #sector-progress-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #38e8ff, #ffd15c);
+      box-shadow: 0 0 10px rgba(56, 232, 255, 0.8);
+      transition: width 0.08s linear;
+    }
+
+    /* Title Overlay (Transparent over live scrolling canyon) */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 45%, rgba(6, 12, 32, 0.38) 0%, rgba(4, 7, 20, 0.72) 100%);
+      pointer-events: auto;
+    }
+
+    .title-card {
+      text-align: center;
+      max-width: 640px;
+      width: 100%;
+      padding: 24px 28px;
+      border-radius: 12px;
+      background: rgba(7, 13, 32, 0.74);
+      border: 1.5px solid rgba(56, 232, 255, 0.55);
+      box-shadow: 0 12px 44px rgba(0, 0, 0, 0.75), 0 0 36px rgba(56, 232, 255, 0.16);
+      backdrop-filter: blur(8px);
+    }
+
+    .title-kicker {
+      font-size: 13px;
+      letter-spacing: 0.22em;
+      color: #ffd15c;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .game-title {
+      font-family: 'Audiowide', sans-serif;
+      font-size: clamp(28px, 5vw, 50px);
+      line-height: 1.08;
+      margin: 0 0 10px;
+      color: #ffffff;
+      text-shadow: 0 0 18px rgba(56, 232, 255, 0.85), 0 3px 0 rgba(190, 24, 93, 0.65);
+      letter-spacing: 0.04em;
+    }
+
+    .title-sub {
+      font-size: clamp(14px, 2vw, 17px);
+      color: #b9e6f7;
+      margin: 0 0 18px;
+      line-height: 1.4;
+    }
+
+    .legend-row {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .legend-chip {
+      font-size: 13px;
+      padding: 5px 10px;
+      border-radius: 5px;
+      background: rgba(12, 22, 48, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .dot-red { background: #ff3b5c; box-shadow: 0 0 8px #ff3b5c; }
+    .dot-cyan { background: #38e8ff; box-shadow: 0 0 8px #38e8ff; }
+    .dot-gold { background: #ffd15c; box-shadow: 0 0 8px #ffd15c; }
+    .dot-violet { background: #c084fc; box-shadow: 0 0 8px #c084fc; }
+
+    .cta-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      min-height: 48px;
+      min-width: 210px;
+      padding: 12px 28px;
+      border-radius: 8px;
+      border: 2px solid #38e8ff;
+      background: linear-gradient(135deg, rgba(14, 116, 144, 0.95), rgba(30, 58, 138, 0.95));
+      color: #ffffff;
+      font-family: 'Audiowide', sans-serif;
+      font-size: 18px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      box-shadow: 0 0 24px rgba(56, 232, 255, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition: transform 0.12s, box-shadow 0.15s, border-color 0.15s;
+    }
+
+    .cta-btn:hover, .cta-btn:focus-visible {
+      border-color: #ffd15c;
+      box-shadow: 0 0 32px rgba(255, 209, 92, 0.65);
+      transform: translateY(-1px);
+      outline: none;
+    }
+
+    .cta-btn:active {
+      transform: scale(0.97);
+    }
+
+    .cta-btn.secondary {
+      min-width: 120px;
+      min-height: 44px;
+      padding: 8px 16px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 14px;
+      border-width: 1.5px;
+      border-color: rgba(148, 163, 184, 0.55);
+      background: rgba(12, 20, 44, 0.85);
+      box-shadow: none;
+    }
+
+    .title-meta {
+      margin-top: 12px;
+      font-size: 13px;
+      color: #8cc4dc;
+    }
+
+    /* Interactive Rational Nav-Computer Scanner */
+    #nav-scanner {
+      pointer-events: auto;
+      align-self: center;
+      margin: auto 0 12px;
+      width: min(680px, 94vw);
+      background: rgba(7, 13, 32, 0.9);
+      border: 1.5px solid rgba(56, 232, 255, 0.65);
+      border-radius: 10px;
+      padding: 14px 18px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.82), 0 0 26px rgba(56, 232, 255, 0.2);
+      backdrop-filter: blur(8px);
+    }
+
+    .scanner-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .scanner-title {
+      font-family: 'Audiowide', sans-serif;
+      font-size: 15px;
+      color: #ffd15c;
+      letter-spacing: 0.06em;
+    }
+
+    .scanner-eq-box {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      border-radius: 6px;
+      background: rgba(12, 24, 54, 0.85);
+      border: 1px solid rgba(56, 232, 255, 0.3);
+    }
+
+    .eq-arrow {
+      color: #ffd15c;
+      font-size: 16px;
+    }
+
+    .scanner-prompt {
+      font-size: 15px;
+      color: #e8f7ff;
+      margin: 0 0 10px;
+      text-align: center;
+    }
+
+    .scanner-options {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .scan-opt-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1.5px solid rgba(56, 232, 255, 0.48);
+      background: rgba(14, 28, 62, 0.9);
+      color: #e8f7ff;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      text-align: center;
+      transition: transform 0.1s, border-color 0.15s, background 0.15s;
+    }
+
+    .scan-opt-btn:hover, .scan-opt-btn:focus-visible {
+      border-color: #ffd15c;
+      background: rgba(24, 48, 96, 0.95);
+      outline: none;
+    }
+
+    .scan-opt-btn.correct {
+      border-color: #34d399;
+      background: rgba(6, 78, 59, 0.92);
+      color: #a7f3d0;
+    }
+
+    .scan-opt-btn.wrong {
+      border-color: #ff3b5c;
+      background: rgba(127, 29, 29, 0.88);
+      color: #fecaca;
+    }
+
+    .scanner-feedback {
+      margin-top: 8px;
+      min-height: 20px;
+      font-size: 14px;
+      text-align: center;
+      color: #ffd15c;
+    }
+
+    /* Bottom Control Hint */
+    #bottom-hint {
+      align-self: center;
+      background: rgba(8, 14, 34, 0.72);
+      border: 1px solid rgba(56, 232, 255, 0.3);
+      border-radius: 99px;
+      padding: 5px 14px;
+      font-size: 13px;
+      color: #9ad8f0;
+      transition: opacity 0.4s;
+    }
+
+    /* Result / Section Clear / Game Over Modal */
+    #result-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(4, 7, 20, 0.72);
+      pointer-events: auto;
+    }
+
+    .result-card {
+      width: min(500px, 94vw);
+      padding: 22px 24px;
+      border-radius: 12px;
+      background: rgba(7, 13, 32, 0.94);
+      border: 1.5px solid rgba(56, 232, 255, 0.65);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.85);
+      text-align: center;
+    }
+
+    .result-title {
+      font-family: 'Audiowide', sans-serif;
+      font-size: clamp(22px, 4vw, 32px);
+      margin: 0 0 6px;
+      color: #38e8ff;
+      text-shadow: 0 0 14px rgba(56, 232, 255, 0.6);
+    }
+
+    .result-title.danger {
+      color: #ff3b5c;
+      text-shadow: 0 0 14px rgba(255, 59, 92, 0.6);
+    }
+
+    .result-sub {
+      font-size: 14px;
+      color: #b9e6f7;
+      margin: 0 0 14px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .stat-box {
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: rgba(14, 26, 56, 0.85);
+      border: 1px solid rgba(56, 232, 255, 0.25);
+    }
+
+    .stat-box .hud-label {
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .result-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Compact phone landscape adjustments */
+    @media (max-height: 460px) {
+      #ui-layer { padding: 6px 12px; }
+      .hud-pill { padding: 4px 8px; }
+      .hud-val { font-size: 14px; }
+      .math-num, .math-den { font-size: 12px; }
+      .title-card { padding: 14px 18px; }
+      .legend-row { margin-bottom: 12px; gap: 6px; }
+      .legend-chip { font-size: 12px; padding: 3px 8px; }
+      #nav-scanner { padding: 10px 14px; margin-bottom: 4px; }
+      .scanner-eq-box { padding: 5px 10px; margin-bottom: 6px; }
+      .scanner-prompt { font-size: 14px; margin-bottom: 6px; }
+      .result-card { padding: 14px 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Live HUD & Scanner Layer -->
+  <div id="ui-layer">
+    <div>
+      <div id="hud-top" class="hidden">
+        <div class="hud-group">
+          <div class="hud-pill">
+            <div>
+              <div class="hud-label">Sector</div>
+              <div id="hud-sector" class="hud-val">1 / 8</div>
+            </div>
+          </div>
+          <div class="hud-pill" id="hud-fn-pill">
+            <div class="math-fn" id="hud-fn-display">f(x) = 2 / (x - 3)</div>
+          </div>
+          <div class="hud-pill">
+            <div>
+              <div class="hud-label">Hull</div>
+              <div class="shield-bars" id="hud-shields">
+                <span class="shield-pip"></span>
+                <span class="shield-pip"></span>
+                <span class="shield-pip"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-group">
+          <div class="hud-pill">
+            <div>
+              <div class="hud-label">Score</div>
+              <div id="hud-score" class="hud-val gold">0</div>
+            </div>
+          </div>
+          <div class="hud-pill">
+            <div>
+              <div class="hud-label">Speed</div>
+              <div id="hud-speed" class="hud-val">1.0x</div>
+            </div>
+          </div>
+          <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Sound">SFX ON</button>
+        </div>
+      </div>
+
+      <div id="sector-progress-wrap" class="hidden">
+        <div id="sector-progress-fill"></div>
+      </div>
+    </div>
+
+    <!-- Interactive Rational Nav-Computer (Sector Calibration) -->
+    <div id="nav-scanner" class="hidden">
+      <div class="scanner-header">
+        <span id="scanner-title" class="scanner-title">NAV-SCAN // SECTOR 1</span>
+        <button id="btn-skip-scan" class="cta-btn secondary" type="button">SKIP SCAN ▸</button>
+      </div>
+      <div id="scanner-eq" class="scanner-eq-box"></div>
+      <p id="scanner-prompt" class="scanner-prompt"></p>
+      <div id="scanner-options" class="scanner-options"></div>
+      <div id="scanner-feedback" class="scanner-feedback"></div>
+    </div>
+
+    <div id="bottom-hint" class="hidden">W / S or ↑ / ↓ to Steer • Follow Cyan Curve • Warp Through Holes</div>
+  </div>
+
+  <!-- Title Overlay (transparent over live animated canyon) -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-kicker">Algebra 2 // Rational Curve Navigator</div>
+      <h1 class="game-title">ASYMPTOTE CANYON</h1>
+      <p class="title-sub">Factor rational functions, lock onto horizontal guide rails, thread vertical asymptote rifts for golden clearance boosts, and warp through removable hole-portals.</p>
+      <div class="legend-row">
+        <span class="legend-chip"><span class="dot dot-red"></span>Vertical Asymptote Wall</span>
+        <span class="legend-chip"><span class="dot dot-cyan"></span>Hole-Portal Shortcut</span>
+        <span class="legend-chip"><span class="dot dot-violet"></span>Horizontal Rail</span>
+        <span class="legend-chip"><span class="dot dot-gold"></span>Near-Miss Boost</span>
+      </div>
+      <button id="btn-start" class="cta-btn" type="button">LAUNCH SKIFF</button>
+      <div id="title-best" class="title-meta">Best Score: 0</div>
+    </div>
+  </div>
+
+  <!-- Section Clear / Game Over / Victory Overlay -->
+  <div id="result-overlay" class="hidden">
+    <div class="result-card">
+      <h2 id="result-title" class="result-title">SECTOR CLEARED</h2>
+      <p id="result-sub" class="result-sub"></p>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <span class="hud-label">Score</span>
+          <span id="res-score" class="hud-val gold">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="hud-label">Best Score</span>
+          <span id="res-best" class="hud-val">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="hud-label">Near-Miss Boosts</span>
+          <span id="res-nearmiss" class="hud-val gold">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="hud-label">Hole Shortcuts</span>
+          <span id="res-holes" class="hud-val">0</span>
+        </div>
+      </div>
+      <div class="result-actions">
+        <button id="btn-result-primary" class="cta-btn" type="button">NEXT SECTOR</button>
+        <button id="btn-result-restart" class="cta-btn secondary hidden" type="button">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

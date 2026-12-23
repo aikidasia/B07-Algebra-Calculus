@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>The 360° Tilewright</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Palace Mosaic Floor"></canvas>
+
+  <!-- Persistent Gameplay HUD -->
+  <div id="hud" class="hud hidden" aria-live="polite">
+    <div class="hud-top">
+      <div class="hud-plate commission-plate">
+        <div class="plate-eyebrow" id="commission-index">COMMISSION I / VI</div>
+        <div class="plate-title" id="commission-name">Courtyard of Sixes</div>
+        <div class="plate-sub" id="commission-goal">Seal 1 vertex hub to 360°</div>
+      </div>
+
+      <div class="hud-right-group">
+        <div class="hud-plate prestige-plate">
+          <div class="stat-col">
+            <span class="stat-label">PRESTIGE</span>
+            <span class="stat-value" id="prestige-value">0</span>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat-col">
+            <span class="stat-label">HUBS</span>
+            <span class="stat-value" id="hubs-progress">0 / 1</span>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat-col">
+            <span class="stat-label">TITLE</span>
+            <span class="stat-value stat-rank" id="rank-value">Apprentice</span>
+          </div>
+        </div>
+
+        <div class="hud-actions-top">
+          <button id="btn-forge" class="ornate-btn btn-forge" type="button" title="Open Angle Forge (F)">
+            <span class="btn-icon">△</span>
+            <span>Angle Forge</span>
+            <span id="forge-badge" class="pill-badge hidden">NEW</span>
+          </button>
+          <button id="btn-commissions" class="ornate-btn btn-compact" type="button" title="Commissions">
+            <span>Floors</span>
+          </button>
+          <button id="btn-mute" class="ornate-btn btn-compact" type="button" aria-label="Toggle Audio" title="Toggle Audio (M)">
+            ♪ On
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Contextual Toast Banner -->
+    <div id="toast-banner" class="toast-banner hidden"></div>
+
+    <!-- Bottom Palette & Controls Bar -->
+    <div class="hud-bottom">
+      <div class="palette-controls-row">
+        <div class="hud-plate tool-strip">
+          <button id="btn-gold-mode" class="tool-btn gold-toggle locked" type="button" title="Toggle Golden Marble Tiles (G)">
+            <span class="gold-orb">✦</span>
+            <span id="gold-label">Gold Marble</span>
+            <span id="gold-count" class="gold-count">0</span>
+          </button>
+          <button id="btn-rotate" class="tool-btn" type="button" title="Rotate Tile / Corner (R or Right-Click)">
+            ↻ Rotate
+          </button>
+          <button id="btn-undo" class="tool-btn" type="button" title="Undo Last Tile (Z)">
+            ↶ Undo
+          </button>
+          <button id="btn-clear" class="tool-btn" type="button" title="Clear Active Hub (C)">
+            ✕ Clear
+          </button>
+          <button id="btn-recenter" class="tool-btn" type="button" title="Recenter Camera">
+            ⌖ View
+          </button>
+        </div>
+        <div id="control-hint" class="control-hint">Click a hub to snap tile · R / Right-Click to rotate · Scroll to zoom</div>
+      </div>
+
+      <div id="tile-palette" class="hud-plate tile-palette" role="listbox" aria-label="Polygon Tile Palette">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Angle Forge (Triangulation) Drawer/Modal -->
+  <div id="forge-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="forge-title">
+    <div class="ornate-panel forge-panel">
+      <div class="panel-header">
+        <div>
+          <div class="plate-eyebrow">GEOMETRIC WORKSHOP</div>
+          <h2 id="forge-title" class="panel-title">The Angle Forge</h2>
+        </div>
+        <button id="btn-close-forge" class="ornate-btn btn-icon-only" type="button" aria-label="Close Angle Forge">✕</button>
+      </div>
+
+      <div class="forge-body">
+        <div class="forge-selector" id="forge-selector">
+          <!-- Polygon tabs populated dynamically -->
+        </div>
+
+        <div class="forge-stage">
+          <div class="forge-canvas-wrap">
+            <canvas id="forge-canvas" width="420" height="340"></canvas>
+            <div id="forge-prompt" class="forge-prompt">Click highlighted vertices from the gold anchor to triangulate!</div>
+          </div>
+
+          <div class="forge-math-card">
+            <div class="math-header">
+              <span id="forge-poly-name" class="math-poly-name">Regular Hexagon</span>
+              <span id="forge-poly-n" class="math-badge">n = 6</span>
+            </div>
+
+            <div class="formula-grid">
+              <div class="formula-row">
+                <span class="formula-label">Triangles Formed</span>
+                <span class="formula-val" id="math-triangles">0 / 4</span>
+              </div>
+              <div class="formula-row">
+                <span class="formula-label">Interior Sum: (n − 2) × 180°</span>
+                <span class="formula-val gold-text" id="math-sum">?</span>
+              </div>
+              <div class="formula-row">
+                <span class="formula-label">Each Interior Angle</span>
+                <span class="formula-val ivory-text" id="math-interior">?</span>
+              </div>
+              <div class="formula-row">
+                <span class="formula-label">Exterior Angle (360° ÷ n)</span>
+                <span class="formula-val cyan-text" id="math-exterior">?</span>
+              </div>
+            </div>
+
+            <p id="forge-insight" class="forge-insight">
+              Every diagonal from one vertex divides the polygon into non-overlapping 180° triangles.
+            </p>
+
+            <div class="forge-actions">
+              <button id="btn-forge-reset" class="tool-btn" type="button">Reset Diagonals</button>
+              <button id="btn-forge-complete" class="ornate-btn btn-primary hidden" type="button">Use Tile in Mosaic</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Commissions / Floor Select Modal -->
+  <div id="commissions-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="commissions-title">
+    <div class="ornate-panel commissions-panel">
+      <div class="panel-header">
+        <div>
+          <div class="plate-eyebrow">PALACE BLUEPRINTS</div>
+          <h2 id="commissions-title" class="panel-title">Royal Commissions</h2>
+        </div>
+        <button id="btn-close-commissions" class="ornate-btn btn-icon-only" type="button" aria-label="Close Commissions">✕</button>
+      </div>
+      <div id="commissions-list" class="commissions-list">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Commission Complete Celebration Modal -->
+  <div id="victory-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="ornate-panel victory-panel">
+      <div class="victory-crest">✦ 360° ✦</div>
+      <div class="plate-eyebrow" id="victory-eyebrow">COMMISSION SEALED</div>
+      <h2 id="victory-title" class="panel-title">Courtyard of Sixes Complete</h2>
+      <p id="victory-desc" class="victory-desc">Every marble vertex meets in flawless 360° harmony.</p>
+      <div class="victory-stats">
+        <div class="v-stat">
+          <span class="stat-label">PRESTIGE EARNED</span>
+          <span class="stat-value gold-text" id="victory-prestige">+250</span>
+        </div>
+        <div class="v-stat">
+          <span class="stat-label">REWARD</span>
+          <span class="stat-value cyan-text" id="victory-reward">+2 Golden Marble</span>
+        </div>
+      </div>
+      <div class="victory-actions">
+        <button id="btn-victory-stay" class="tool-btn" type="button">Admire Floor</button>
+        <button id="btn-victory-next" class="ornate-btn btn-primary" type="button">Next Commission →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Screen Overlay (over live animated palace mosaic) -->
+  <div id="title-overlay" class="title-overlay">
+    <div class="title-card ornate-panel">
+      <div class="title-ornament">❖ 360° ❖</div>
+      <h1 class="game-title">The 360° Tilewright</h1>
+      <p class="game-subtitle">Master Palace Mosaic &amp; Polygon Angle-Sum Forge</p>
+
+      <div class="title-rules">
+        <div class="rule-item">
+          <span class="rule-icon">△</span>
+          <span><strong>Triangulate</strong> n-gons in the Angle Forge to derive <em>(n − 2) × 180°</em> interior angles.</span>
+        </div>
+        <div class="rule-item">
+          <span class="rule-icon">❖</span>
+          <span><strong>Snap Marble Tiles</strong> around golden vertex hubs so meeting angles sum to exactly <strong>360°</strong>.</span>
+        </div>
+        <div class="rule-item">
+          <span class="rule-icon">✦</span>
+          <span><strong>Unlock Golden Marble</strong> tiles to double Prestige for every 360° vertex they touch.</span>
+        </div>
+      </div>
+
+      <div class="title-cta-row">
+        <button id="btn-play" class="ornate-btn btn-play" type="button">Begin Designing</button>
+        <button id="btn-title-mute" class="ornate-btn btn-compact" type="button">♪ Music: On</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

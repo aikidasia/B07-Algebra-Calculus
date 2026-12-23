@@ -1,0 +1,1190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Optimal Fold Lab — Calculus Packaging Studio</title>
+  
+  <script type="importmap">
+  {"imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+    "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
+  }}
+  </script>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-studio: #e4eaf0;
+      --bg-panel: #f7f9fc;
+      --bg-card: #ffffff;
+      --bg-subtle: #edf2f7;
+      --border: #ccd6e2;
+      --border-strong: #9fb0c4;
+      --ink: #14202e;
+      --ink-muted: #506175;
+      --accent: #1b62d8;
+      --accent-soft: #e6f0ff;
+      --emerald: #0a9366;
+      --emerald-soft: #e3f9f0;
+      --warn: #d96b14;
+      --warn-soft: #fff3e6;
+      --danger: #cf3526;
+      --danger-soft: #fdebe9;
+      --shadow-sm: 0 2px 6px rgba(18, 32, 48, 0.06);
+      --shadow-md: 0 8px 24px rgba(18, 32, 48, 0.12);
+      --font-ui: 'ChakraPetch', system-ui, -apple-system, sans-serif;
+      --font-mono: 'SpaceMono', ui-monospace, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-studio);
+      color: var(--ink);
+      font-family: var(--font-ui);
+      user-select: none;
+    }
+
+    /* Main split layout */
+    #app {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(350px, 0.85fr);
+      grid-template-rows: 52px minmax(0, 1fr);
+      width: 100vw;
+      height: 100dvh;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+
+    /* Top Studio Header */
+    #topbar {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 16px;
+      background: #14202e;
+      color: #f4f7fb;
+      border-bottom: 2px solid #24364a;
+      z-index: 10;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, #2573f0, #0ea574);
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 13px;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    .level-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+    }
+
+    .lvl-pill {
+      appearance: none;
+      border: 1px solid #384e66;
+      background: #1d2d3f;
+      color: #b7c7d9;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .lvl-pill:hover {
+      border-color: #6b93c4;
+      color: #fff;
+    }
+
+    .lvl-pill.active {
+      background: var(--accent);
+      border-color: #5b9bff;
+      color: #fff;
+    }
+
+    .lvl-pill.completed {
+      border-color: #16a374;
+      color: #79f2c7;
+    }
+
+    .top-stats {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .stat-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 5px;
+      background: #1e3044;
+      border: 1px solid #304760;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #dce7f3;
+    }
+
+    .stat-chip strong {
+      color: #6ee7b7;
+      font-size: 13px;
+    }
+
+    .icon-btn {
+      appearance: none;
+      border: 1px solid #384e66;
+      background: #1d2d3f;
+      color: #e6eff8;
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .icon-btn:hover {
+      background: #2b415a;
+    }
+
+    /* Left: 3D Studio Viewport */
+    #viewport-pane {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-studio);
+      border-right: 1px solid var(--border);
+    }
+
+    #studio-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #studio-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Floating overlays on 3D viewport */
+    .viewport-top-bar {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .spec-plate {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+      padding: 8px 12px;
+      box-shadow: var(--shadow-sm);
+      max-width: 340px;
+      pointer-events: auto;
+    }
+
+    .spec-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+    }
+
+    .spec-name {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 2px 0;
+      color: var(--ink);
+    }
+
+    .spec-constraint {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .viewport-controls {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .vp-btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--ink);
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: all 0.15s;
+    }
+
+    .vp-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .vp-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    /* Live 3D Telemetry & Carbon Tax bar at bottom of 3D viewport */
+    .viewport-bottom-bar {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .telemetry-strip {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .tele-card {
+      background: rgba(20, 32, 46, 0.88);
+      color: #f4f7fb;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 7px;
+      padding: 6px 10px;
+      min-width: 96px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .tele-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #9cb2c9;
+    }
+
+    .tele-val {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffffff;
+      margin-top: 1px;
+    }
+
+    .tele-val.good { color: #5eead4; }
+    .tele-val.warn { color: #fbbf24; }
+    .tele-val.bad  { color: #f87171; }
+
+    /* Carbon Tax Meter */
+    .carbon-meter-card {
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      min-width: 210px;
+      max-width: 260px;
+      box-shadow: var(--shadow-sm);
+      pointer-events: auto;
+    }
+
+    .carbon-meter-card.alert {
+      border-color: var(--danger);
+      background: rgba(254, 242, 242, 0.96);
+    }
+
+    .carbon-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 5px;
+    }
+
+    .carbon-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--emerald-soft);
+      color: var(--emerald);
+    }
+
+    .carbon-badge.warn {
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+
+    .carbon-badge.danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .carbon-track {
+      height: 8px;
+      background: #dce4ee;
+      border-radius: 99px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .carbon-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #0a9366, #eab308, #cf3526);
+      transition: width 0.12s ease-out;
+    }
+
+    .carbon-sub {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--ink-muted);
+      margin-top: 4px;
+    }
+
+    /* Right: 2D Calculus & Engineering Panel */
+    #lab-pane {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      background: var(--bg-panel);
+      overflow-y: auto;
+      padding: 12px 14px;
+      gap: 10px;
+    }
+
+    /* Stepper progress */
+    .step-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .step-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-muted);
+    }
+
+    .step-pill .num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 19px;
+      height: 19px;
+      border-radius: 50%;
+      background: #cbd5e1;
+      color: #334155;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+
+    .step-pill.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .step-pill.active .num {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .step-pill.done {
+      background: var(--emerald-soft);
+      border-color: var(--emerald);
+      color: var(--emerald);
+    }
+
+    .step-pill.done .num {
+      background: var(--emerald);
+      color: #fff;
+    }
+
+    /* Live 2D Graph Card */
+    .graph-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px 6px;
+      box-shadow: var(--shadow-sm);
+      flex-shrink: 0;
+    }
+
+    .graph-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+      flex-wrap: wrap;
+    }
+
+    .graph-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink);
+    }
+
+    .graph-legend {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .legend-swatch {
+      width: 12px;
+      height: 3px;
+      border-radius: 2px;
+    }
+
+    .legend-swatch.dashed {
+      background: repeating-linear-gradient(90deg, #d96b14 0 4px, transparent 4px 7px);
+    }
+
+    #graph-canvas {
+      display: block;
+      width: 100%;
+      height: 178px;
+      border-radius: 6px;
+      background: #fbfdff;
+      border: 1px solid #e3eaf2;
+    }
+
+    /* Interactive Slider Control Card */
+    .slider-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      box-shadow: var(--shadow-sm);
+      flex-shrink: 0;
+    }
+
+    .slider-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      gap: 8px;
+    }
+
+    .slider-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .slope-pill {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 5px;
+      background: var(--bg-subtle);
+      color: var(--ink);
+      border: 1px solid var(--border);
+    }
+
+    .slope-pill.zero {
+      background: var(--emerald-soft);
+      border-color: var(--emerald);
+      color: var(--emerald);
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nudge-btn {
+      appearance: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .nudge-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    input[type="range"]#dim-slider {
+      flex: 1;
+      height: 8px;
+      appearance: none;
+      background: #d8e1ec;
+      border-radius: 99px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]#dim-slider::-webkit-slider-thumb {
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 3px solid #fff;
+      box-shadow: 0 2px 6px rgba(20, 32, 46, 0.3);
+      cursor: pointer;
+    }
+
+    .slider-readouts {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .mini-stat {
+      background: var(--bg-subtle);
+      border: 1px solid #e1e8f0;
+      border-radius: 6px;
+      padding: 5px 8px;
+      text-align: center;
+    }
+
+    .mini-stat .k {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .mini-stat .v {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-top: 1px;
+    }
+
+    /* Interactive Step Workbench Card */
+    .step-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+      min-height: 150px;
+    }
+
+    .step-heading {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      margin: 0;
+    }
+
+    .step-prompt {
+      font-size: 13px;
+      color: var(--ink-muted);
+      margin: 0;
+      line-height: 1.4;
+    }
+
+    .choice-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 2px;
+    }
+
+    .choice-chip {
+      appearance: none;
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border);
+      background: #fbfdff;
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      white-space: normal;
+      overflow-wrap: break-word;
+    }
+
+    .choice-chip:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .choice-chip.correct {
+      border-color: var(--emerald);
+      background: var(--emerald-soft);
+      color: #065f46;
+    }
+
+    .choice-chip.wrong {
+      border-color: var(--danger);
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .choice-chip .chip-sub {
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--ink-muted);
+    }
+
+    .feedback-box {
+      font-size: 12px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      line-height: 1.35;
+      display: none;
+    }
+
+    .feedback-box.show { display: block; }
+    .feedback-box.info { background: var(--accent-soft); color: #164496; border: 1px solid #b6d2ff; }
+    .feedback-box.good { background: var(--emerald-soft); color: #065f46; border: 1px solid #8ae2c0; }
+    .feedback-box.bad  { background: var(--danger-soft); color: #991b1b; border: 1px solid #f7b5ae; }
+
+    .primary-cta {
+      appearance: none;
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 8px;
+      border: none;
+      background: linear-gradient(135deg, #1b62d8, #134eb3);
+      color: #fff;
+      font-family: var(--font-ui);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(27, 98, 216, 0.28);
+      transition: transform 0.12s, box-shadow 0.12s, background 0.15s;
+      margin-top: auto;
+    }
+
+    .primary-cta:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(27, 98, 216, 0.36);
+    }
+
+    .primary-cta.emerald {
+      background: linear-gradient(135deg, #0a9366, #06744f);
+      box-shadow: 0 4px 12px rgba(10, 147, 102, 0.3);
+    }
+
+    .primary-cta:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* Fullscreen Title & Certification Modals */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(16, 28, 42, 0.52);
+      backdrop-filter: blur(5px);
+      transition: opacity 0.2s ease;
+    }
+
+    .overlay-backdrop.hidden {
+      display: none;
+    }
+
+    .studio-modal {
+      width: min(520px, 100%);
+      background: #f9fbfd;
+      border: 1px solid #c8d5e4;
+      border-top: 5px solid var(--accent);
+      border-radius: 14px;
+      padding: 26px 28px;
+      box-shadow: 0 20px 50px rgba(10, 20, 34, 0.32);
+      color: var(--ink);
+    }
+
+    .modal-kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    .modal-title {
+      font-size: 32px;
+      font-weight: 700;
+      margin: 0 0 8px;
+      line-height: 1.1;
+      color: var(--ink);
+    }
+
+    .modal-desc {
+      font-size: 15px;
+      color: var(--ink-muted);
+      line-height: 1.5;
+      margin: 0 0 18px;
+    }
+
+    .feature-list {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .feature-box {
+      background: #eef3f9;
+      border: 1px solid #d5e0ec;
+      border-radius: 8px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+
+    .feature-box strong {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--accent);
+      margin-bottom: 3px;
+    }
+
+    .feature-box span {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .stars-row {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      font-size: 34px;
+      margin: 10px 0 14px;
+    }
+
+    .star-on { color: #f59e0b; text-shadow: 0 2px 8px rgba(245, 158, 11, 0.35); }
+    .star-off { color: #cbd5e1; }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .result-metric {
+      background: #eef3f9;
+      border: 1px solid #d5e0ec;
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .result-metric .rk {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      font-weight: 700;
+    }
+
+    .result-metric .rv {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-top: 2px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .secondary-btn {
+      appearance: none;
+      padding: 12px 16px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border-strong);
+      background: #fff;
+      color: var(--ink);
+      font-family: var(--font-ui);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Narrow / Editor-pane & Phone Responsive Adjustments */
+    @media (max-width: 900px) {
+      #app {
+        grid-template-columns: 1fr;
+        grid-template-rows: 48px 42% minmax(0, 1fr);
+      }
+      #viewport-pane {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .brand-title { font-size: 15px; }
+      #graph-canvas { height: 136px; }
+      .spec-plate { max-width: 240px; padding: 6px 9px; }
+      .spec-name { font-size: 14px; }
+      .carbon-meter-card { min-width: 170px; padding: 6px 9px; }
+    }
+
+    /* Hide gameplay HUD chrome while title modal is active so the live 3D studio shines cleanly */
+    body.title-active #topbar,
+    body.title-active .viewport-top-bar,
+    body.title-active .viewport-bottom-bar,
+    body.title-active #lab-pane {
+      display: none !important;
+    }
+
+    body.title-active #app {
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr;
+    }
+
+    @media (max-height: 460px) and (orientation: landscape) {
+      #app {
+        grid-template-columns: minmax(0, 1.05fr) minmax(300px, 0.95fr);
+        grid-template-rows: 42px minmax(0, 1fr);
+      }
+      #topbar { padding: 0 10px; }
+      #lab-pane { padding: 8px 10px; gap: 6px; }
+      #graph-canvas { height: 112px; }
+      .nudge-btn { width: 44px; height: 44px; }
+      .choice-chip { padding: 8px 10px; font-size: 12px; min-height: 44px; }
+      .studio-modal { padding: 14px 18px; }
+      .modal-title { font-size: 24px; margin-bottom: 4px; }
+      .modal-desc { font-size: 13px; margin-bottom: 10px; }
+      .feature-list { margin-bottom: 12px; }
+      .feature-box { padding: 6px; }
+    }
+  </style>
+</head>
+<body class="title-active">
+  <div id="app">
+    <header id="topbar">
+      <div class="brand-group">
+        <div class="brand-badge">f'0</div>
+        <div class="brand-title">OPTIMAL FOLD LAB</div>
+      </div>
+      <nav class="level-pills" id="level-pills" aria-label="Optimization Challenges"></nav>
+      <div class="top-stats">
+        <div class="stat-chip">SCORE <strong id="hud-score">0</strong></div>
+        <div class="stat-chip">STARS <strong id="hud-stars">0/15</strong></div>
+        <button class="icon-btn" id="btn-mute" type="button" aria-label="Toggle Audio">AUDIO ON</button>
+      </div>
+    </header>
+
+    <section id="viewport-pane" aria-label="3D Prototype Viewport">
+      <canvas id="studio-canvas"></canvas>
+
+      <div class="viewport-top-bar">
+        <div class="spec-plate">
+          <div class="spec-tag" id="spec-tag">CHALLENGE 01 // MAXIMIZE VOLUME</div>
+          <div class="spec-name" id="spec-name">Square Shipping Tray</div>
+          <div class="spec-constraint" id="spec-constraint">12 × 12 cm cardboard sheet, x × x corner cuts</div>
+        </div>
+        <div class="viewport-controls">
+          <button class="vp-btn active" id="btn-fold-toggle" type="button">FOLDED 3D</button>
+          <button class="vp-btn" id="btn-reset-cam" type="button">RESET VIEW</button>
+        </div>
+      </div>
+
+      <div class="viewport-bottom-bar">
+        <div class="telemetry-strip">
+          <div class="tele-card">
+            <div class="tele-label" id="tele-param-label">CUTOUT x</div>
+            <div class="tele-val" id="tele-param-val">2.00 cm</div>
+          </div>
+          <div class="tele-card">
+            <div class="tele-label" id="tele-obj-label">VOLUME V(x)</div>
+            <div class="tele-val good" id="tele-obj-val">128.0 cm³</div>
+          </div>
+          <div class="tele-card">
+            <div class="tele-label" id="tele-dims-label">DIMENSIONS</div>
+            <div class="tele-val" id="tele-dims-val">8.0 × 8.0 × 2.0</div>
+          </div>
+        </div>
+
+        <div class="carbon-meter-card" id="carbon-card">
+          <div class="carbon-header">
+            <span>CARBON TAX / WASTE</span>
+            <span class="carbon-badge" id="carbon-badge">OPTIMAL</span>
+          </div>
+          <div class="carbon-track">
+            <div class="carbon-fill" id="carbon-fill"></div>
+          </div>
+          <div class="carbon-sub">
+            <span id="carbon-waste-pct">Waste: 0.0%</span>
+            <span id="carbon-tax-val">Tax: $0</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside id="lab-pane" aria-label="Calculus Engineering Panel">
+      <div class="step-bar">
+        <div class="step-pill active" id="step-pill-1"><span class="num">1</span>Objective</div>
+        <div class="step-pill" id="step-pill-2"><span class="num">2</span>f'(x) = 0</div>
+        <div class="step-pill" id="step-pill-3"><span class="num">3</span>Verify</div>
+      </div>
+
+      <div class="graph-card">
+        <div class="graph-header">
+          <span class="graph-title" id="graph-title">Live Curve &amp; First Derivative</span>
+          <div class="graph-legend">
+            <span class="legend-item"><span class="legend-swatch" style="background:#1b62d8"></span><span id="legend-f">V(x)</span></span>
+            <span class="legend-item"><span class="legend-swatch dashed"></span><span id="legend-df">V'(x)</span></span>
+            <span class="legend-item"><span class="legend-swatch" style="background:#0a9366"></span>Slope</span>
+          </div>
+        </div>
+        <canvas id="graph-canvas"></canvas>
+      </div>
+
+      <div class="slider-card">
+        <div class="slider-top">
+          <span class="slider-label" id="slider-label">Adjust Cutout x (cm)</span>
+          <span class="slope-pill" id="slope-pill">f'(x) = +0.00</span>
+        </div>
+        <div class="slider-row">
+          <button class="nudge-btn" id="btn-nudge-down" type="button" aria-label="Decrease value">−</button>
+          <input type="range" id="dim-slider" min="0.2" max="5.8" step="0.01" value="1.0" aria-label="Dimension Parameter">
+          <button class="nudge-btn" id="btn-nudge-up" type="button" aria-label="Increase value">+</button>
+        </div>
+        <div class="slider-readouts">
+          <div class="mini-stat">
+            <div class="k" id="stat-k1">f(x)</div>
+            <div class="v" id="stat-v1">100.0</div>
+          </div>
+          <div class="mini-stat">
+            <div class="k" id="stat-k2">f'(x) SLOPE</div>
+            <div class="v" id="stat-v2">+60.0</div>
+          </div>
+          <div class="mini-stat">
+            <div class="k" id="stat-k3">f''(x) CONCAVITY</div>
+            <div class="v" id="stat-v3">−72.0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-card" id="step-workbench">
+        <h2 class="step-heading" id="step-heading">Step 1: Build Objective Function</h2>
+        <p class="step-prompt" id="step-prompt">Choose the single-variable equation using the constraint.</p>
+        <div class="choice-grid" id="choice-grid"></div>
+        <div class="feedback-box" id="feedback-box"></div>
+        <button class="primary-cta" id="btn-primary-action" type="button" style="display:none;">LOCK IN OPTIMAL FOLD</button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Title Overlay -->
+  <div class="overlay-backdrop" id="title-overlay">
+    <div class="studio-modal">
+      <div class="modal-kicker">INDUSTRIAL DESIGN // CALCULUS STUDIO</div>
+      <h1 class="modal-title">Optimal Fold Lab</h1>
+      <p class="modal-desc">
+        Engineer sustainable cardboard boxes and aluminum cans. Formulate the objective function, locate the exact zero-slope critical point where <strong>f'(x) = 0</strong>, and dodge Carbon Tax penalties for wasted material.
+      </p>
+      <div class="feature-list">
+        <div class="feature-box">
+          <strong>1. MODEL</strong>
+          <span>Write f(x) from constraints</span>
+        </div>
+        <div class="feature-box">
+          <strong>2. ZERO SLOPE</strong>
+          <span>Find f'(x) = 0 in live 3D</span>
+        </div>
+        <div class="feature-box">
+          <strong>3. CERTIFY</strong>
+          <span>Prove Max/Min via f''(x)</span>
+        </div>
+      </div>
+      <button class="primary-cta" id="btn-start-lab" type="button" data-gate="ready">ENTER PACKAGING LAB</button>
+    </div>
+  </div>
+
+  <!-- Level Complete / Lab Certified Modal -->
+  <div class="overlay-backdrop hidden" id="result-overlay">
+    <div class="studio-modal">
+      <div class="modal-kicker" id="res-kicker">ZERO-SLOPE PEAK CERTIFIED</div>
+      <h2 class="modal-title" id="res-title">Prototype Approved!</h2>
+      <div class="stars-row" id="res-stars">
+        <span class="star-on">★</span><span class="star-on">★</span><span class="star-on">★</span>
+      </div>
+      <p class="modal-desc" id="res-desc">Your critical point minimizes waste and passes the derivative test.</p>
+      <div class="result-grid">
+        <div class="result-metric">
+          <div class="rk" id="res-k1">OPTIMAL DIMENSION</div>
+          <div class="rv" id="res-v1">x* = 2.00 cm</div>
+        </div>
+        <div class="result-metric">
+          <div class="rk" id="res-k2">ACHIEVED RESULT</div>
+          <div class="rv" id="res-v2">128.0 cm³</div>
+        </div>
+        <div class="result-metric">
+          <div class="rk">CARBON TAX PENALTY</div>
+          <div class="rv" id="res-v3">$0 (ZERO WASTE)</div>
+        </div>
+        <div class="result-metric">
+          <div class="rk">CHALLENGE SCORE</div>
+          <div class="rv" id="res-v4">+300 pts</div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="secondary-btn" id="btn-retry-level" type="button">RETEST</button>
+        <button class="primary-cta emerald" id="btn-next-level" type="button">NEXT CHALLENGE →</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Ledger Logic Desk</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="desk-canvas" aria-hidden="true"></canvas>
+
+  <!-- Title Overlay over live sunlit desk -->
+  <div id="title-overlay" class="title-overlay">
+    <div class="title-folio" role="dialog" aria-labelledby="game-title">
+      <div class="folio-kicker">OPERATIONS DESK · GED &amp; HISET APPLIED MATH</div>
+      <h1 id="game-title" class="folio-title">Ledger Logic Desk</h1>
+      <p class="folio-subtitle">
+        Turn dense small-business briefs into balanced visual equation models before committing company funds.
+      </p>
+      <div class="folio-steps">
+        <div class="folio-step">
+          <span class="step-num">1</span>
+          <span>Highlight key quantities &amp; units in the brief</span>
+        </div>
+        <div class="folio-step">
+          <span class="step-num">2</span>
+          <span>Drag or tap tokens into the equation frame</span>
+        </div>
+        <div class="folio-step">
+          <span class="step-num">3</span>
+          <span>Run simulation to verify &amp; stamp APPROVED</span>
+        </div>
+      </div>
+      <button id="start-btn" type="button" class="primary-cta">Open Ledger</button>
+    </div>
+  </div>
+
+  <!-- Main Interactive Operations Desk -->
+  <div id="workspace-shell" class="workspace-shell hidden">
+    <header class="desk-topbar">
+      <div class="topbar-left">
+        <div class="brand-mark">
+          <span class="brand-title">Ledger Logic</span>
+        </div>
+        <nav id="case-tabs" class="case-tabs" aria-label="Scenario briefs"></nav>
+      </div>
+
+      <div class="topbar-right">
+        <div class="stat-pill" title="Approved cases">
+          <span class="stat-label">APPROVED</span>
+          <span id="progress-value" class="stat-value">0/4</span>
+        </div>
+        <div class="stat-pill" title="Operations score">
+          <span class="stat-label">SCORE</span>
+          <span id="score-value" class="stat-value">0</span>
+        </div>
+
+        <button id="radio-toggle-btn" type="button" class="desk-radio-btn" aria-pressed="true" title="Toggle Wooden Desk Radio (M)">
+          <img src="assets/sprites/desk_radio.png" alt="" class="radio-sprite">
+          <span class="radio-meta">
+            <span class="radio-waves" aria-hidden="true">
+              <i></i><i></i><i></i>
+            </span>
+            <span id="radio-status-text" class="radio-status">LO-FI ON</span>
+          </span>
+        </button>
+
+        <button id="mute-btn" type="button" class="icon-btn" title="Mute all audio">SFX On</button>
+      </div>
+    </header>
+
+    <main class="desk-mat">
+      <!-- Left Column: Scenario Brief Cardstock -->
+      <section class="paper-card brief-card" aria-labelledby="brief-title">
+        <div class="card-header">
+          <div>
+            <div id="brief-dept" class="card-kicker">CASE 01 · ROASTERY POP-UP</div>
+            <h2 id="brief-title" class="card-title">Break-Even Coffee Sales</h2>
+          </div>
+          <span id="brief-badge" class="status-badge">PENDING REVIEW</span>
+        </div>
+
+        <div id="brief-sentences" class="brief-sentences"></div>
+
+        <div class="tray-section">
+          <div id="tray-hint" class="tray-hint">Highlight quantities in the brief above</div>
+          <div id="token-tray" class="token-tray" aria-label="Extracted quantity tokens"></div>
+        </div>
+      </section>
+
+      <!-- Right Column: Equation Blueprint & Balance Scale -->
+      <section class="paper-card equation-card" aria-labelledby="eq-category">
+        <div class="card-header">
+          <div>
+            <div class="card-kicker">EQUATION BLUEPRINT</div>
+            <h2 id="eq-category" class="card-title">Cost &amp; Revenue Model</h2>
+          </div>
+          <button id="reset-slots-btn" type="button" class="subtle-btn">Clear</button>
+        </div>
+
+        <p id="eq-objective" class="eq-objective"></p>
+
+        <!-- Structured Visual Equation Frame -->
+        <div class="eq-frame-wrap">
+          <div id="eq-frame" class="eq-frame" role="region" aria-label="Equation model frame"></div>
+          <div id="approved-stamp" class="approved-stamp" aria-hidden="true">
+            <span class="stamp-ring">
+              <span class="stamp-check">✓</span>
+              <span class="stamp-text">APPROVED</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Visual Balance Scale -->
+        <div class="balance-panel">
+          <div class="balance-readouts">
+            <span id="balance-lhs-label" class="balance-side-label">Total Cost</span>
+            <span id="balance-status-label" class="balance-status">MODELING LEDGER</span>
+            <span id="balance-rhs-label" class="balance-side-label">Total Revenue</span>
+          </div>
+          <svg class="balance-svg" viewBox="0 0 300 54" aria-hidden="true">
+            <polygon points="150,28 140,48 160,48" fill="#8b6944" />
+            <rect x="122" y="47" width="56" height="5" rx="2.5" fill="#6b4e30" />
+            <g id="balance-beam-group" class="balance-beam-group" transform="rotate(0 150 28)">
+              <line x1="34" y1="28" x2="266" y2="28" stroke="#3b2c1e" stroke-width="4" stroke-linecap="round" />
+              <circle cx="150" cy="28" r="5" fill="#c79545" stroke="#3b2c1e" stroke-width="2" />
+              <!-- Left pan -->
+              <line x1="42" y1="28" x2="32" y2="42" stroke="#8b6944" stroke-width="1.6" />
+              <line x1="42" y1="28" x2="52" y2="42" stroke="#8b6944" stroke-width="1.6" />
+              <path d="M24,42 Q42,49 60,42 Z" fill="#c79545" />
+              <!-- Right pan -->
+              <line x1="258" y1="28" x2="248" y2="42" stroke="#8b6944" stroke-width="1.6" />
+              <line x1="258" y1="28" x2="268" y2="42" stroke="#8b6944" stroke-width="1.6" />
+              <path d="M240,42 Q258,49 276,42 Z" fill="#c79545" />
+            </g>
+          </svg>
+        </div>
+
+        <!-- Diagnostic Hint / Status Bar -->
+        <div id="feedback-banner" class="feedback-banner is-neutral" role="status" aria-live="polite">
+          Click quantities in the brief to highlight them, then drag into the equation frame.
+        </div>
+
+        <!-- Solved Decision Card (visible after verification) -->
+        <div id="solution-card" class="solution-card hidden"></div>
+
+        <!-- Primary Action Row -->
+        <div class="action-bar">
+          <button id="run-sim-btn" type="button" class="primary-cta run-btn">Run Simulation</button>
+          <button id="next-case-btn" type="button" class="primary-cta next-btn hidden">Next Brief →</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Shift Completion Summary Modal -->
+  <div id="summary-modal" class="summary-modal hidden" role="dialog" aria-labelledby="summary-title">
+    <div class="summary-card">
+      <div class="summary-stamp">✓ SHIFT LEDGER APPROVED</div>
+      <h2 id="summary-title" class="summary-title">All Briefs Modeled &amp; Verified</h2>
+      <div class="summary-metrics">
+        <div class="metric-box">
+          <span class="metric-label">TOTAL SCORE</span>
+          <strong id="summary-score" class="metric-val">0</strong>
+        </div>
+        <div class="metric-box">
+          <span class="metric-label">CLEAN FIRST-TRY</span>
+          <strong id="summary-clean" class="metric-val">0 / 4</strong>
+        </div>
+      </div>
+      <div id="summary-cases-list" class="summary-cases-list"></div>
+      <button id="replay-shift-btn" type="button" class="primary-cta">Start New Shift</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

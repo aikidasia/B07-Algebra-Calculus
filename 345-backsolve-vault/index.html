@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Backsolve Vault</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="waveform-canvas" aria-hidden="true"></canvas>
+
+  <div id="ui-root">
+    <!-- Top Persistent Status Strip (hidden on title) -->
+    <header id="hud-bar" class="hud-bar hidden">
+      <div class="hud-group hud-left">
+        <span id="hud-vault-badge" class="badge badge-vault">V-01 · 1/8</span>
+        <span id="hud-mode-badge" class="badge badge-mode">PLUG-IN</span>
+        <span id="hud-shields" class="hud-shields" aria-label="Security Shields"></span>
+      </div>
+
+      <div class="hud-group hud-center">
+        <div class="surge-box" title="Lockdown Surge slowly drains working test charges">
+          <div class="surge-label-row">
+            <span class="surge-title">SURGE</span>
+            <span id="hud-charges-text" class="charges-text">5/5 ⚡</span>
+          </div>
+          <div class="surge-track">
+            <div id="hud-surge-fill" class="surge-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <div class="stat-pill">
+          <span class="stat-label">PACE</span>
+          <span id="hud-timer" class="stat-value">02:45</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">SCORE</span>
+          <span id="hud-score" class="stat-value">0</span>
+        </div>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Audio" title="Toggle Audio">🔊</button>
+      </div>
+    </header>
+
+    <!-- Active Split-Screen Gameplay Dashboard -->
+    <main id="play-dashboard" class="play-dashboard hidden">
+      <!-- Left Column: Target Expression & Signal Injector -->
+      <section class="panel panel-target">
+        <div class="panel-header">
+          <div>
+            <span class="panel-kicker">TARGET SIGNAL · AMBER</span>
+            <h2 id="vault-title" class="vault-title">Binomial Relay</h2>
+          </div>
+          <span id="vault-strategy-tag" class="strategy-chip">PLUG-IN</span>
+        </div>
+
+        <div class="expression-box">
+          <div id="target-expression" class="math-expr">(x + 2)² − (x − 2)²</div>
+          <div id="target-output-row" class="target-output-row">
+            <span class="output-label">TARGET OUTPUT</span>
+            <span id="target-output-val" class="output-val amber">—</span>
+          </div>
+        </div>
+
+        <!-- Plug-In Input Controls -->
+        <div id="plugin-controls" class="injector-panel">
+          <div id="var-controls-container" class="var-controls"></div>
+          <div class="inject-action-row">
+            <button id="btn-inject" class="btn btn-amber" type="button">INJECT SIGNAL</button>
+          </div>
+        </div>
+
+        <!-- Backsolve Input Controls -->
+        <div id="backsolve-controls" class="injector-panel hidden">
+          <p class="backsolve-cue">Tap a middle choice (<strong>B</strong> or <strong>C</strong>) first to test LHS vs. RHS and split the options:</p>
+          <div id="backsolve-test-row" class="backsolve-test-row"></div>
+        </div>
+
+        <!-- Tactical Tools: Precision Boost + Surge Capacitor -->
+        <div class="tools-row">
+          <button id="btn-precision" class="btn btn-tool" type="button">
+            <span class="tool-icon">◎</span> PRECISION BOOST
+          </button>
+          <button id="btn-capacitor" class="btn btn-tool hidden" type="button" disabled>
+            <span class="tool-icon">⚡</span> POWER-CHECK <span id="cap-pct">0%</span>
+          </button>
+        </div>
+
+        <!-- Feedback / Strategy Banner -->
+        <div id="feedback-banner" class="feedback-banner tone-neutral">
+          Pick smart test values (avoid 0, 1, or ÷0 traps) and inject signal.
+        </div>
+
+        <!-- Compact Recent Test Log -->
+        <div id="test-log" class="test-log"></div>
+      </section>
+
+      <!-- Right Column: Candidate Equivalent Forms (A, B, C, D) -->
+      <section class="panel panel-candidates">
+        <div class="panel-header">
+          <span class="panel-kicker cyan">CANDIDATE WAVEFORMS · CYAN</span>
+          <span class="panel-sub">Compare gauges, then UNLOCK</span>
+        </div>
+        <div id="candidates-grid" class="candidates-grid"></div>
+      </section>
+    </main>
+
+    <!-- Title Screen Overlay (Floats over live animated dual-waveform oscilloscope) -->
+    <section id="title-overlay" class="modal-overlay">
+      <div class="title-card">
+        <div class="title-eyebrow">SAT / ACT ALGEBRAIC HEIST VERIFIER</div>
+        <h1 class="game-title">BACKSOLVE <span class="accent-cyan">VAULT</span></h1>
+        <p class="title-desc">
+          Crack gnarly symbolic vaults in seconds. Inject <strong>smart numbers</strong> to compare
+          <span class="accent-amber">amber</span> vs. <span class="accent-cyan">cyan</span> waveforms—dodge
+          <strong>0 / 1 false-tie traps</strong>, backsolve middle choices, and outpace Lockdown Surge.
+        </p>
+
+        <div class="title-pills">
+          <div class="mini-pill"><span class="dot amber"></span> Plug-In Smart Values</div>
+          <div class="mini-pill"><span class="dot cyan"></span> Backsolve Middle First</div>
+          <div class="mini-pill"><span class="dot rose"></span> Precision Boost Ties</div>
+        </div>
+
+        <div class="title-actions">
+          <button id="btn-start" class="btn btn-primary btn-lg" type="button">START HEIST</button>
+        </div>
+
+        <div id="title-records" class="title-records">BEST SCORE: 0 · VAULTS CRACKED: 0/8</div>
+      </div>
+    </section>
+
+    <!-- Between-Round Perk Selection Modal -->
+    <section id="perk-overlay" class="modal-overlay hidden">
+      <div class="perk-modal">
+        <div class="unlock-badge">VAULT CRACKED</div>
+        <h2 id="perk-vault-summary" class="perk-heading">V-01 Unlocked · +375 pts · +18s</h2>
+        <p class="perk-sub">Select one tactical rig upgrade before entering the next vault:</p>
+
+        <div class="perk-grid">
+          <button class="perk-card" data-perk="stabilizer" type="button">
+            <div class="perk-icon amber">⛨</div>
+            <div class="perk-name">Voltage Stabilizer</div>
+            <div class="perk-desc">Slows Lockdown Surge voltage drain by 28% per rank.</div>
+            <div id="perk-rank-stabilizer" class="perk-rank">RANK 0 → 1</div>
+          </button>
+
+          <button class="perk-card" data-perk="capacitor" type="button">
+            <div class="perk-icon cyan">⚡</div>
+            <div class="perk-name">Surge Capacitor</div>
+            <div class="perk-desc">Harvests drained voltage to power a free 2-choice elimination sweep.</div>
+            <div id="perk-rank-capacitor" class="perk-rank">RANK 0 → 1</div>
+          </button>
+
+          <button class="perk-card" data-perk="battery" type="button">
+            <div class="perk-icon emerald">🔋</div>
+            <div class="perk-name">Backup Battery</div>
+            <div class="perk-desc">Stores +1 reserve test charge and raises max working charges by +1.</div>
+            <div id="perk-rank-battery" class="perk-rank">RANK 0 → 1</div>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game Over / Victory Summary Modal -->
+    <section id="end-overlay" class="modal-overlay hidden">
+      <div class="end-modal">
+        <div id="end-badge" class="unlock-badge">HEIST COMPLETE</div>
+        <h2 id="end-title" class="end-title">ALL VAULTS CRACKED</h2>
+        <div id="end-stats" class="end-stats"></div>
+        <button id="btn-restart" class="btn btn-primary btn-lg" type="button">NEW HEIST</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

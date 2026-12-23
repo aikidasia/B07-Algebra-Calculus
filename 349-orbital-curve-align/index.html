@@ -1,0 +1,905 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Orbital Curve Align</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #070B14;
+      --bg-panel: #0D1526;
+      --bg-card: #101C33;
+      --border-grid: rgba(56, 130, 212, 0.34);
+      --cyan: #22E6FF;
+      --magenta: #FF2EDB;
+      --emerald: #2EFF9B;
+      --amber: #FFB84D;
+      --coral: #FF6B6B;
+      --text-main: #E6F2FF;
+      --text-muted: #8EB2D9;
+      --font-display: 'Chakra Petch', sans-serif;
+      --font-mono: 'Space Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      user-select: none;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ============ TITLE SCREEN ============ */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+               max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    }
+
+    #title-bg-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .title-frame {
+      position: relative;
+      z-index: 2;
+      max-width: 620px;
+      width: 100%;
+      background: rgba(8, 15, 30, 0.84);
+      border: 1.5px solid rgba(34, 230, 255, 0.5);
+      border-radius: 12px;
+      padding: 28px 32px;
+      text-align: center;
+      box-shadow: 0 0 42px rgba(34, 230, 255, 0.16), inset 0 0 24px rgba(13, 25, 48, 0.8);
+      backdrop-filter: blur(6px);
+    }
+
+    .title-kicker {
+      font-size: 12px;
+      letter-spacing: 0.22em;
+      color: var(--cyan);
+      margin-bottom: 10px;
+    }
+
+    .title-heading {
+      font-family: var(--font-display);
+      font-size: clamp(30px, 5vw, 48px);
+      line-height: 1.05;
+      letter-spacing: 0.06em;
+      color: #F4FBFF;
+      text-shadow: 0 0 24px rgba(34, 230, 255, 0.45);
+      margin-bottom: 12px;
+    }
+
+    .title-subtitle {
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+    }
+
+    .title-pills {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+
+    .title-pill {
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(16, 28, 51, 0.9);
+      border: 1px solid var(--border-grid);
+    }
+    .title-pill.cyan { border-color: rgba(34, 230, 255, 0.6); color: var(--cyan); }
+    .title-pill.magenta { border-color: rgba(255, 46, 219, 0.6); color: var(--magenta); }
+
+    .cta-btn {
+      font-family: var(--font-display);
+      font-size: 18px;
+      letter-spacing: 0.12em;
+      padding: 13px 34px;
+      min-height: 48px;
+      border-radius: 8px;
+      border: 1.5px solid var(--cyan);
+      background: linear-gradient(135deg, rgba(34, 230, 255, 0.22), rgba(255, 46, 219, 0.18));
+      color: #F2FDFF;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(34, 230, 255, 0.35);
+      transition: transform 0.12s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+    .cta-btn:hover, .cta-btn:focus-visible {
+      transform: translateY(-1px);
+      background: linear-gradient(135deg, rgba(34, 230, 255, 0.35), rgba(255, 46, 219, 0.28));
+      box-shadow: 0 0 30px rgba(34, 230, 255, 0.55);
+      outline: none;
+    }
+    .cta-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* ============ GAMEPLAY CONSOLE SHELL ============ */
+    #gameplay-shell {
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+               max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      gap: 8px;
+      background-image:
+        linear-gradient(rgba(34, 230, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(34, 230, 255, 0.03) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    .top-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(13, 21, 38, 0.94);
+      border: 1px solid var(--border-grid);
+      border-radius: 8px;
+      padding: 6px 12px;
+      flex-shrink: 0;
+    }
+
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    #tier-badge {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--cyan);
+      background: rgba(34, 230, 255, 0.12);
+      border: 1px solid rgba(34, 230, 255, 0.4);
+      border-radius: 4px;
+      padding: 3px 8px;
+      white-space: nowrap;
+    }
+
+    #tier-title {
+      font-family: var(--font-display);
+      font-size: 17px;
+      letter-spacing: 0.04em;
+      color: #F2FAFF;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hud-center {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #tier-pips {
+      display: flex;
+      gap: 5px;
+    }
+
+    .tier-pip {
+      width: 26px;
+      height: 26px;
+      border-radius: 5px;
+      border: 1px solid var(--border-grid);
+      background: rgba(9, 17, 32, 0.9);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tier-pip.current {
+      border-color: var(--cyan);
+      background: rgba(34, 230, 255, 0.22);
+      color: #FFFFFF;
+      box-shadow: 0 0 10px rgba(34, 230, 255, 0.4);
+    }
+    .tier-pip.done {
+      border-color: rgba(46, 255, 155, 0.65);
+      background: rgba(46, 255, 155, 0.16);
+      color: var(--emerald);
+    }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .hud-score-box {
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 4px 9px;
+      border-radius: 5px;
+      background: rgba(7, 12, 24, 0.85);
+      border: 1px solid rgba(56, 130, 212, 0.3);
+      white-space: nowrap;
+    }
+    .hud-score-box strong {
+      color: var(--emerald);
+      margin-left: 4px;
+    }
+
+    .hud-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 9px;
+      min-height: 30px;
+      border-radius: 5px;
+      border: 1px solid var(--border-grid);
+      background: rgba(16, 28, 51, 0.92);
+      color: var(--text-main);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .hud-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+    .hud-btn.active { border-color: rgba(34, 230, 255, 0.6); color: var(--cyan); }
+    .hud-btn.muted { color: var(--amber); border-color: rgba(255, 184, 77, 0.5); }
+
+    /* ============ MAIN SIDE-BY-SIDE CONSOLE ============ */
+    .console-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1.32fr) minmax(300px, 1fr);
+      gap: 10px;
+    }
+
+    .panel {
+      background: rgba(13, 21, 38, 0.9);
+      border: 1px solid var(--border-grid);
+      border-radius: 9px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Left: Graph Panel */
+    .graph-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 12px;
+      background: rgba(8, 14, 28, 0.88);
+      border-bottom: 1px solid rgba(56, 130, 212, 0.25);
+      flex-shrink: 0;
+    }
+
+    .formula-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    #formula-display {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--magenta);
+      text-shadow: 0 0 12px rgba(255, 46, 219, 0.45);
+      padding: 3px 10px;
+      border-radius: 6px;
+      background: rgba(255, 46, 219, 0.08);
+      border: 1px solid rgba(255, 46, 219, 0.4);
+      white-space: nowrap;
+    }
+    #formula-display.locked {
+      color: var(--emerald);
+      text-shadow: 0 0 12px rgba(46, 255, 155, 0.55);
+      background: rgba(46, 255, 155, 0.12);
+      border-color: rgba(46, 255, 155, 0.65);
+    }
+    #formula-display.drop-active {
+      border-color: var(--cyan);
+      box-shadow: 0 0 14px rgba(34, 230, 255, 0.5);
+    }
+
+    #base-fn-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .deviation-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+      min-width: 145px;
+    }
+
+    .deviation-top {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    #deviation-value {
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .deviation-track {
+      width: 145px;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(7, 12, 24, 0.9);
+      border: 1px solid rgba(56, 130, 212, 0.35);
+      overflow: hidden;
+    }
+    #deviation-bar-fill {
+      height: 100%;
+      width: 15%;
+      background: linear-gradient(90deg, var(--magenta), var(--cyan));
+      transition: width 0.22s ease;
+    }
+    #deviation-bar-fill.locked {
+      background: var(--emerald);
+    }
+    #deviation-bar-fill.warn {
+      background: var(--amber);
+    }
+
+    .graph-canvas-wrap {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+    }
+
+    #graph-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+    #graph-canvas.drop-active {
+      outline: 2px dashed var(--cyan);
+      outline-offset: -4px;
+    }
+
+    #diagnostic-banner {
+      padding: 6px 12px;
+      font-size: 12px;
+      line-height: 1.35;
+      background: rgba(8, 14, 28, 0.94);
+      border-top: 1px solid rgba(56, 130, 212, 0.28);
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+    #diagnostic-banner[data-kind="warn"] {
+      color: #FFD08A;
+      background: rgba(64, 34, 10, 0.72);
+      border-top-color: rgba(255, 184, 77, 0.6);
+    }
+    #diagnostic-banner[data-kind="good"] {
+      color: #A2F5FF;
+      background: rgba(10, 38, 56, 0.72);
+      border-top-color: rgba(34, 230, 255, 0.55);
+    }
+    #diagnostic-banner[data-kind="locked"] {
+      color: var(--emerald);
+      background: rgba(8, 44, 30, 0.76);
+      border-top-color: rgba(46, 255, 155, 0.65);
+      font-weight: 700;
+    }
+
+    /* Right: Telemetry Table + Transformation Deck */
+    .right-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 0;
+    }
+
+    .briefing-strip {
+      font-size: 12px;
+      line-height: 1.4;
+      color: #CBE2FA;
+      background: rgba(13, 21, 38, 0.9);
+      border: 1px solid var(--border-grid);
+      border-left: 3px solid var(--cyan);
+      border-radius: 7px;
+      padding: 7px 11px;
+      flex-shrink: 0;
+    }
+
+    .table-panel {
+      flex: 0 0 auto;
+    }
+
+    .panel-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 10px;
+      background: rgba(8, 14, 28, 0.88);
+      border-bottom: 1px solid rgba(56, 130, 212, 0.25);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--cyan);
+    }
+
+    .telemetry-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .telemetry-table th {
+      text-align: center;
+      padding: 5px 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+      background: rgba(9, 16, 30, 0.7);
+      border-bottom: 1px solid rgba(56, 130, 212, 0.24);
+    }
+    .telemetry-table td {
+      text-align: center;
+      padding: 5px 6px;
+      border-bottom: 1px solid rgba(56, 130, 212, 0.14);
+      font-variant-numeric: tabular-nums;
+    }
+    .telemetry-table tr.row-match {
+      background: rgba(46, 255, 155, 0.11);
+    }
+    .telemetry-table tr.row-match .col-ghost,
+    .telemetry-table tr.row-match .col-status {
+      color: var(--emerald);
+      font-weight: 700;
+    }
+    .telemetry-table tr.row-mismatch .col-ghost {
+      color: var(--magenta);
+      font-weight: 700;
+    }
+    .telemetry-table tr.row-mismatch .col-status {
+      color: var(--amber);
+    }
+    .telemetry-table .col-target {
+      color: var(--cyan);
+      font-weight: 700;
+    }
+    .telemetry-table .col-base {
+      color: var(--text-muted);
+    }
+    .telemetry-table tr.row-hover {
+      outline: 1px solid var(--cyan);
+      background: rgba(34, 230, 255, 0.16);
+    }
+
+    /* Transformation Deck */
+    .deck-panel {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .deck-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .deck-group-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      margin-bottom: 4px;
+    }
+    .deck-group-label.inside { color: var(--cyan); }
+    .deck-group-label.outside { color: #FF7EEB; }
+
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .transform-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 8px 10px;
+      min-height: 40px;
+      border-radius: 7px;
+      background: var(--bg-card);
+      border: 1.2px solid rgba(56, 130, 212, 0.36);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+      text-align: left;
+    }
+    .transform-card:hover {
+      transform: translateY(-1px);
+      border-color: var(--cyan);
+    }
+    .transform-card.card-inside {
+      border-left: 3px solid var(--cyan);
+    }
+    .transform-card.card-outside {
+      border-left: 3px solid var(--magenta);
+    }
+    .transform-card.active.card-inside {
+      background: rgba(34, 230, 255, 0.18);
+      border-color: var(--cyan);
+      box-shadow: 0 0 14px rgba(34, 230, 255, 0.32);
+    }
+    .transform-card.active.card-outside {
+      background: rgba(255, 46, 219, 0.18);
+      border-color: var(--magenta);
+      box-shadow: 0 0 14px rgba(255, 46, 219, 0.32);
+    }
+    .transform-card.gamepad-focus {
+      outline: 2px solid #FFFFFF;
+      outline-offset: 1px;
+    }
+
+    .card-key {
+      font-size: 10px;
+      color: var(--text-muted);
+      background: rgba(7, 12, 24, 0.8);
+      border: 1px solid rgba(56, 130, 212, 0.3);
+      border-radius: 3px;
+      padding: 1px 5px;
+      flex-shrink: 0;
+    }
+    .card-formula {
+      font-size: 14px;
+      font-weight: 700;
+      flex: 1;
+      white-space: nowrap;
+    }
+    .card-tag {
+      font-size: 9px;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .transmit-bar {
+      padding: 8px 10px;
+      background: rgba(8, 14, 28, 0.9);
+      border-top: 1px solid rgba(56, 130, 212, 0.25);
+      flex-shrink: 0;
+    }
+
+    #transmit-btn {
+      width: 100%;
+      min-height: 44px;
+      border-radius: 7px;
+      font-family: var(--font-display);
+      font-size: 16px;
+      letter-spacing: 0.1em;
+      border: 1.5px solid rgba(56, 130, 212, 0.45);
+      background: rgba(16, 28, 51, 0.85);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    #transmit-btn.ready {
+      border-color: var(--emerald);
+      background: linear-gradient(135deg, rgba(46, 255, 155, 0.25), rgba(34, 230, 255, 0.25));
+      color: #F4FFF9;
+      box-shadow: 0 0 22px rgba(46, 255, 155, 0.42);
+    }
+    #transmit-btn.ready:hover {
+      background: linear-gradient(135deg, rgba(46, 255, 155, 0.38), rgba(34, 230, 255, 0.36));
+      box-shadow: 0 0 28px rgba(46, 255, 155, 0.6);
+    }
+    #transmit-btn.shake {
+      animation: shake 0.28s ease;
+      border-color: var(--coral);
+      color: var(--coral);
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+
+    /* ============ MISSION CONTROL FINALE ============ */
+    #finale-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      background: #040812;
+      padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+               max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      gap: 10px;
+    }
+
+    .finale-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(11, 20, 38, 0.92);
+      border: 1px solid rgba(46, 255, 155, 0.55);
+      border-radius: 9px;
+      padding: 10px 18px;
+      flex-shrink: 0;
+    }
+
+    .finale-title-group h2 {
+      font-family: var(--font-display);
+      font-size: clamp(20px, 3vw, 28px);
+      color: var(--emerald);
+      letter-spacing: 0.06em;
+    }
+    .finale-title-group p {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .finale-stats {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 13px;
+    }
+    .finale-stats strong {
+      color: var(--cyan);
+      font-size: 16px;
+    }
+
+    .finale-canvas-wrap {
+      flex: 1;
+      min-height: 0;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(34, 230, 255, 0.4);
+    }
+    #finale-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    /* ============ RESPONSIVE COMPACT / MOBILE LANDSCAPE (844x390 & 820px pane) ============ */
+    @media (max-width: 960px) {
+      .console-grid {
+        grid-template-columns: minmax(0, 1.05fr) minmax(320px, 1fr);
+        gap: 6px;
+      }
+      #tier-title { display: none; }
+      #formula-display { font-size: 13px; padding: 2px 8px; }
+      #base-fn-label { display: none; }
+      .card-tag { display: none; }
+    }
+
+    @media (max-height: 460px) {
+      #gameplay-shell {
+        padding: 4px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
+        gap: 4px;
+      }
+      .top-hud { padding: 3px 8px; }
+      .hud-btn { min-height: 24px; padding: 2px 7px; font-size: 10px; }
+      .tier-pip { width: 22px; height: 22px; font-size: 10px; }
+      .hud-score-box { font-size: 10px; padding: 2px 6px; }
+      .graph-header { padding: 4px 8px; }
+      #diagnostic-banner { padding: 3px 8px; font-size: 10px; }
+      .right-panel { gap: 4px; }
+      .briefing-strip { display: none; }
+      .panel-bar { padding: 2px 8px; font-size: 9px; }
+      .telemetry-table th, .telemetry-table td { padding: 2px 3px; font-size: 10px; line-height: 1.15; }
+      .deck-scroll { padding: 4px 6px; gap: 4px; overflow: visible; }
+      .deck-group-label { font-size: 9px; margin-bottom: 2px; }
+      .card-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 4px;
+      }
+      .card-key { display: none; }
+      .transform-card {
+        min-height: 28px;
+        padding: 3px 4px;
+        justify-content: center;
+        text-align: center;
+      }
+      .card-formula { font-size: 11px; }
+      #transmit-btn { min-height: 30px; font-size: 13px; }
+      .transmit-bar { padding: 4px 6px; }
+      .title-frame { padding: 14px 20px; }
+      .title-subtitle { margin-bottom: 10px; font-size: 12px; }
+      .title-pills { margin-bottom: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- TITLE OVERLAY -->
+  <section id="title-overlay">
+    <canvas id="title-bg-canvas"></canvas>
+    <div class="title-frame">
+      <div class="title-kicker">ORBITAL TELEMETRY CALIBRATION CONSOLE</div>
+      <h1 class="title-heading">ORBITAL CURVE ALIGN</h1>
+      <p class="title-subtitle">
+        Align the glowing magenta sensor curve onto the cyan satellite target across 6 orbital sectors.
+        Combine <strong>Inside-X</strong> horizontal cards and <strong>Outside-Y</strong> vertical cards,
+        and verify every row in the live numeric table.
+      </p>
+      <div class="title-pills">
+        <span class="title-pill cyan">f(x - 3) → Shifts RIGHT 3</span>
+        <span class="title-pill magenta">f(x) - 3 → Shifts DOWN 3</span>
+      </div>
+      <button id="start-btn" class="cta-btn" type="button">INITIALIZE CONSOLE</button>
+    </div>
+  </section>
+
+  <!-- GAMEPLAY CONSOLE -->
+  <main id="gameplay-shell" class="hidden">
+    <header class="top-hud">
+      <div class="hud-left">
+        <span id="tier-badge">TIER 1/6 · SEC-01</span>
+        <span id="tier-title">Horizontal vs. Vertical Shifts</span>
+      </div>
+      <div class="hud-center">
+        <div id="tier-pips" aria-label="Calibration Tiers"></div>
+      </div>
+      <div class="hud-right">
+        <div class="hud-score-box">SCORE<strong id="hud-score">0</strong></div>
+        <button id="toggle-base-btn" class="hud-btn active" type="button">f(x): ON</button>
+        <button id="reset-btn" class="hud-btn" type="button">RESET</button>
+        <button id="mute-btn" class="hud-btn" type="button">SFX: ON</button>
+      </div>
+    </header>
+
+    <div class="console-grid">
+      <!-- LEFT: INTERACTIVE 2D COORDINATE GRAPH -->
+      <section class="panel">
+        <div class="graph-header">
+          <div class="formula-wrap">
+            <div id="formula-display">y = f(x)</div>
+            <span id="base-fn-label">Base f(x) = |x| - 1</span>
+          </div>
+          <div class="deviation-wrap">
+            <div class="deviation-top">DEVIATION: <span id="deviation-value">0.00</span></div>
+            <div class="deviation-track">
+              <div id="deviation-bar-fill"></div>
+            </div>
+          </div>
+        </div>
+        <div class="graph-canvas-wrap">
+          <canvas id="graph-canvas"></canvas>
+        </div>
+        <div id="diagnostic-banner" data-kind="neutral">
+          Select Inside-X and Outside-Y cards to align the magenta curve onto cyan.
+        </div>
+      </section>
+
+      <!-- RIGHT: NUMERIC TABLE + TRANSFORMATION DECK -->
+      <aside class="right-panel">
+        <div id="tier-briefing" class="briefing-strip">
+          Align the beacon vertex onto the cyan target.
+        </div>
+
+        <section class="panel table-panel">
+          <div class="panel-bar">
+            <span>NUMERIC TELEMETRY TABLE</span>
+            <span>HOVER ROW TO INSPECT</span>
+          </div>
+          <table class="telemetry-table">
+            <thead>
+              <tr>
+                <th>x</th>
+                <th>f(x)</th>
+                <th>Ghost y</th>
+                <th>Target g(x)</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="telemetry-table-body"></tbody>
+          </table>
+        </section>
+
+        <section class="panel deck-panel">
+          <div class="panel-bar">
+            <span>TRANSFORMATION DECK</span>
+            <span>CLICK OR DRAG CARDS</span>
+          </div>
+          <div class="deck-scroll">
+            <div>
+              <div class="deck-group-label inside">INSIDE-X · HORIZONTAL (SHIFT / FLIP / SCALE)</div>
+              <div id="inside-deck" class="card-grid"></div>
+            </div>
+            <div>
+              <div class="deck-group-label outside">OUTSIDE-Y · VERTICAL (SHIFT / FLIP / SCALE)</div>
+              <div id="outside-deck" class="card-grid"></div>
+            </div>
+          </div>
+          <div class="transmit-bar">
+            <button id="transmit-btn" type="button">ALIGN CURVE (0/5 ROWS)</button>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <!-- MISSION CONTROL DATA TRANSMISSION FINALE -->
+  <section id="finale-overlay" class="hidden">
+    <header class="finale-header">
+      <div class="finale-title-group">
+        <h2>MISSION CONTROL DOWNLINK ESTABLISHED</h2>
+        <p>All 6 orbital calibration tiers locked. High-resolution optical frame received.</p>
+      </div>
+      <div class="finale-stats">
+        <span>SCORE: <strong id="finale-score">0</strong></span>
+        <span>BEST: <strong id="finale-best">0</strong></span>
+        <button id="replay-btn" class="cta-btn" type="button" style="padding: 9px 20px; font-size: 14px; min-height: 40px;">RECALIBRATE</button>
+      </div>
+    </header>
+    <div class="finale-canvas-wrap">
+      <canvas id="finale-canvas"></canvas>
+    </div>
+  </section>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

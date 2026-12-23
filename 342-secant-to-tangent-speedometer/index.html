@@ -1,0 +1,848 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Secant-to-Tangent Speedometer</title>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #060b17;
+      --plate: rgba(8, 16, 34, 0.84);
+      --plate-solid: rgba(10, 20, 42, 0.94);
+      --border-cyan: rgba(34, 211, 238, 0.42);
+      --border-amber: rgba(251, 191, 36, 0.55);
+      --cyan: #22d3ee;
+      --cyan-bright: #67e8f9;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --magenta: #f43f5e;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --safe-top: max(12px, env(safe-area-inset-top));
+      --safe-bottom: max(12px, env(safe-area-inset-bottom));
+      --safe-left: max(14px, env(safe-area-inset-left));
+      --safe-right: max(14px, env(safe-area-inset-right));
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', system-ui, sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* HUD overlay */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+      z-index: 10;
+    }
+
+    .hud-hidden {
+      display: none !important;
+    }
+
+    /* Top telemetry bar */
+    #top-bar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-plate {
+      background: var(--plate);
+      border: 1px solid var(--border-cyan);
+      border-radius: 10px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(103, 232, 249, 0.14);
+    }
+
+    #stage-card {
+      padding: 8px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 195px;
+      max-width: 340px;
+    }
+
+    .stage-kicker {
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .phase-pill {
+      background: rgba(34, 211, 238, 0.16);
+      border: 1px solid rgba(34, 211, 238, 0.5);
+      color: var(--cyan-bright);
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+    }
+
+    #stage-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #ffffff;
+      line-height: 1.2;
+    }
+
+    #stage-eq {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      color: var(--amber);
+      line-height: 1.25;
+    }
+
+    /* Center telemetry strip */
+    #telemetry-strip {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 8px 14px;
+      flex-wrap: wrap;
+    }
+
+    .metric {
+      display: flex;
+      flex-direction: column;
+      min-width: 68px;
+    }
+
+    .metric-label {
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .metric-val {
+      font-family: 'SpaceMono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--cyan-bright);
+      line-height: 1.2;
+    }
+
+    .metric-val.amber { color: var(--amber); }
+    .metric-val.emerald { color: var(--emerald); }
+    .metric-val.magenta { color: var(--magenta); }
+
+    /* Right controls */
+    #top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 10px;
+      background: var(--plate);
+      border: 1px solid var(--border-cyan);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .icon-btn:hover {
+      border-color: var(--cyan-bright);
+      background: rgba(16, 36, 68, 0.92);
+    }
+
+    /* Toast banner */
+    #status-banner {
+      align-self: center;
+      margin-top: 6px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: rgba(8, 20, 42, 0.9);
+      border: 1px solid var(--cyan);
+      color: var(--cyan-bright);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: none;
+    }
+
+    #status-banner.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #status-banner.success {
+      border-color: var(--emerald);
+      color: #a7f3d0;
+      background: rgba(6, 40, 32, 0.9);
+    }
+
+    #status-banner.danger {
+      border-color: var(--magenta);
+      color: #fda4af;
+      background: rgba(56, 10, 24, 0.92);
+    }
+
+    /* Bottom contextual dock */
+    #bottom-dock {
+      align-self: center;
+      width: min(860px, 100%);
+      pointer-events: auto;
+    }
+
+    .dock-panel {
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Phase 1: Secant slider bar */
+    .secant-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .secant-hint {
+      font-size: 13px;
+      color: var(--text-main);
+      font-weight: 700;
+    }
+
+    .secant-hint span {
+      color: var(--amber);
+    }
+
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 220px;
+    }
+
+    .slider-wrap label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--cyan-bright);
+      white-space: nowrap;
+    }
+
+    #dt-slider {
+      flex: 1;
+      height: 28px;
+      accent-color: #22d3ee;
+      cursor: pointer;
+    }
+
+    /* Phase 2: Differentiation Rule Module Console */
+    .rule-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .rule-prompt {
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .rule-prompt em {
+      font-style: normal;
+      color: var(--cyan-bright);
+      font-family: 'SpaceMono', monospace;
+    }
+
+    .rule-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .formula-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .choice-btn {
+      min-height: 46px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(15, 29, 58, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', sans-serif;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      text-align: center;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .choice-btn:hover {
+      border-color: var(--cyan-bright);
+      background: rgba(20, 44, 82, 0.95);
+    }
+
+    .choice-btn:active {
+      transform: scale(0.97);
+    }
+
+    .choice-btn .choice-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: #ffffff;
+    }
+
+    .choice-btn .choice-sub {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--cyan-bright);
+      white-space: normal;
+      overflow-wrap: break-word;
+    }
+
+    .choice-btn.formula-card .choice-title {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      color: var(--amber);
+    }
+
+    .choice-btn.correct {
+      border-color: var(--emerald);
+      background: rgba(16, 78, 58, 0.85);
+    }
+
+    .choice-btn.wrong {
+      border-color: var(--magenta);
+      background: rgba(88, 16, 36, 0.85);
+    }
+
+    /* Phase 3: Test Run Controls */
+    .run-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .run-bars-col {
+      flex: 1;
+      min-width: 210px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .bar-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .bar-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      width: 78px;
+      text-transform: uppercase;
+    }
+
+    .bar-track {
+      flex: 1;
+      height: 10px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      transition: width 0.08s linear;
+    }
+
+    .bar-fill.stability {
+      background: linear-gradient(90deg, #10b981, #34d399);
+    }
+
+    .bar-fill.stability.low {
+      background: linear-gradient(90deg, #e11d48, #fb7185);
+    }
+
+    .bar-fill.shield {
+      background: linear-gradient(90deg, #0ea5e9, #67e8f9);
+    }
+
+    #shield-btn {
+      min-height: 48px;
+      padding: 10px 20px;
+      border-radius: 10px;
+      border: 1.5px solid var(--cyan);
+      background: linear-gradient(135deg, rgba(8, 145, 178, 0.9), rgba(14, 116, 144, 0.95));
+      color: #ffffff;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.35);
+      transition: transform 0.1s ease, filter 0.15s ease, opacity 0.15s ease;
+      white-space: nowrap;
+    }
+
+    #shield-btn:active {
+      transform: scale(0.96);
+    }
+
+    #shield-btn.active {
+      border-color: #a7f3d0;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.95), rgba(6, 182, 212, 0.95));
+      box-shadow: 0 0 24px rgba(52, 211, 153, 0.6);
+    }
+
+    #shield-btn.cooldown {
+      opacity: 0.55;
+      filter: grayscale(0.4);
+    }
+
+    /* Fullscreen Overlays (Title & Summary) */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(6, 13, 28, 0.42) 0%, rgba(4, 9, 20, 0.78) 100%);
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: min(560px, 100%);
+      padding: 26px 28px;
+      background: var(--plate-solid);
+      border: 1.5px solid rgba(34, 211, 238, 0.55);
+      border-radius: 16px;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.65), 0 0 36px rgba(34, 211, 238, 0.16);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 14px;
+    }
+
+    .title-kicker {
+      font-size: 12px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .title-main {
+      margin: 0;
+      font-size: clamp(26px, 4.4vw, 40px);
+      line-height: 1.08;
+      font-weight: 700;
+      color: #ffffff;
+      text-shadow: 0 2px 16px rgba(34, 211, 238, 0.45);
+      letter-spacing: 0.03em;
+    }
+
+    .title-sub {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.45;
+      color: #cbd5e1;
+      max-width: 460px;
+    }
+
+    .step-chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .step-chip {
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(34, 211, 238, 0.12);
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      font-size: 12px;
+      color: var(--cyan-bright);
+      font-weight: 700;
+    }
+
+    .cta-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 4px;
+    }
+
+    .primary-cta {
+      min-height: 48px;
+      padding: 12px 28px;
+      border-radius: 10px;
+      border: 1.5px solid #67e8f9;
+      background: linear-gradient(135deg, #06b6d4, #2563eb);
+      color: #ffffff;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(34, 211, 238, 0.4);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.1);
+    }
+
+    .primary-cta:active {
+      transform: scale(0.96);
+    }
+
+    .secondary-cta {
+      min-height: 48px;
+      padding: 12px 20px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.45);
+      background: rgba(15, 23, 42, 0.85);
+      color: #e2e8f0;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .summary-stats {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .stat-box {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(15, 29, 58, 0.78);
+      border: 1px solid rgba(34, 211, 238, 0.28);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .stat-box .label {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .stat-box .value {
+      font-family: 'SpaceMono', monospace;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--cyan-bright);
+    }
+
+    /* Compact phone landscape tuning (844x390 etc.) */
+    @media (max-height: 480px) {
+      #hud-root {
+        padding: 8px var(--safe-right) 8px var(--safe-left);
+      }
+      #stage-card {
+        padding: 5px 10px;
+        min-width: 160px;
+      }
+      #stage-title { font-size: 13px; }
+      #stage-eq { font-size: 11px; }
+      #telemetry-strip {
+        padding: 5px 10px;
+        gap: 10px;
+      }
+      .metric { min-width: 56px; }
+      .metric-val { font-size: 13px; }
+      .dock-panel {
+        padding: 6px 10px;
+        gap: 5px;
+      }
+      .choice-btn {
+        min-height: 40px;
+        padding: 4px 6px;
+      }
+      .choice-btn .choice-title { font-size: 12px; }
+      .choice-btn .choice-sub { font-size: 10px; }
+      .modal-card {
+        padding: 14px 18px;
+        gap: 8px;
+      }
+      .title-main { font-size: 24px; }
+      .title-sub { font-size: 12px; }
+      .primary-cta, .secondary-cta {
+        min-height: 44px;
+        padding: 8px 20px;
+        font-size: 14px;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .rule-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .formula-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Live Gameplay HUD -->
+  <div id="hud-root" class="hud-hidden">
+    <div>
+      <div id="top-bar">
+        <div id="stage-card" class="hud-plate">
+          <div class="stage-kicker">
+            <span id="stage-badge">STAGE 1 / 5</span>
+            <span id="phase-pill" class="phase-pill">1. SECANT LOCK</span>
+          </div>
+          <div id="stage-title">Power Rail Calibration</div>
+          <div id="stage-eq">x(t) = 2t³ − 3t² + 4t</div>
+        </div>
+
+        <div id="telemetry-strip" class="hud-plate">
+          <div class="metric">
+            <span class="metric-label" id="m1-label">Δt</span>
+            <span class="metric-val amber" id="m1-val">1.600</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label" id="m2-label">Avg Slope</span>
+            <span class="metric-val" id="m2-val">0.00</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label" id="m3-label">v(t)</span>
+            <span class="metric-val emerald" id="m3-val">LOCKING</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label" id="m4-label">Score</span>
+            <span class="metric-val" id="m4-val">0</span>
+          </div>
+        </div>
+
+        <div id="top-actions">
+          <button id="mute-btn" class="icon-btn" type="button" aria-label="Toggle Sound">SFX ON</button>
+          <button id="restart-btn" class="icon-btn" type="button" aria-label="Restart Stage">RESET</button>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:center;">
+        <div id="status-banner">TANGENT LOCKED</div>
+      </div>
+    </div>
+
+    <div id="bottom-dock">
+      <!-- Phase 1 Dock: Secant Slider -->
+      <div id="dock-secant" class="hud-plate dock-panel">
+        <div class="secant-row">
+          <div class="secant-hint" id="secant-hint">
+            Drag gold node <span>Q(t + Δt)</span> onto cyan anchor <span>P(t)</span> to collapse Δt → 0
+          </div>
+          <div class="slider-wrap">
+            <label for="dt-slider">Δt</label>
+            <input id="dt-slider" type="range" min="-2.0" max="2.0" step="0.01" value="1.5">
+          </div>
+        </div>
+      </div>
+
+      <!-- Phase 2 Dock: Rule Calibration -->
+      <div id="dock-rule" class="hud-plate dock-panel hud-hidden">
+        <div class="rule-header">
+          <div class="rule-prompt" id="rule-prompt">Select the differentiation rule for <em>x(t)</em>:</div>
+          <div class="stage-kicker" id="rule-step-tag">STEP 1 / 2</div>
+        </div>
+        <div id="rule-choices" class="rule-grid"></div>
+        <div id="formula-choices" class="formula-grid hud-hidden"></div>
+      </div>
+
+      <!-- Phase 3 Dock: Maglev Test Run & Derivative Shield -->
+      <div id="dock-run" class="hud-plate dock-panel hud-hidden">
+        <div class="run-bar">
+          <div class="run-bars-col">
+            <div class="bar-line">
+              <span class="bar-label">Stability</span>
+              <div class="bar-track"><div id="stability-fill" class="bar-fill stability"></div></div>
+            </div>
+            <div class="bar-line">
+              <span class="bar-label">Shield</span>
+              <div class="bar-track"><div id="shield-fill" class="bar-fill shield"></div></div>
+            </div>
+          </div>
+          <button id="shield-btn" type="button">DERIVATIVE SHIELD [SPACE]</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="modal-overlay">
+    <div class="modal-card">
+      <div class="title-kicker">Maglev Physics Telemetry Lab</div>
+      <h1 class="title-main">SECANT-TO-TANGENT SPEEDOMETER</h1>
+      <p class="title-sub">
+        Collapse secant intervals until Δt → 0 to lock the instantaneous tangent slope, program exact velocity curves with differentiation rules, and shield your maglev through magnetic storm spikes.
+      </p>
+      <div class="step-chips">
+        <span class="step-chip">1. Drag Q → P (Δt → 0)</span>
+        <span class="step-chip">2. Power · Product · Quotient · Chain</span>
+        <span class="step-chip">3. Deploy Derivative Shield</span>
+      </div>
+      <div class="cta-row">
+        <button id="start-btn" class="primary-cta" type="button" disabled>LOADING TRACK...</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stage Summary / Victory / Retry Overlay -->
+  <div id="summary-overlay" class="modal-overlay hud-hidden">
+    <div class="modal-card">
+      <div class="title-kicker" id="summary-kicker">TEST RUN COMPLETE</div>
+      <h2 class="title-main" id="summary-title" style="font-size: 28px;">TANGENT CALIBRATED</h2>
+      <p class="title-sub" id="summary-desc">Smooth acceleration profile verified.</p>
+      <div class="summary-stats">
+        <div class="stat-box">
+          <span class="label">Exact v(t₀)</span>
+          <span class="value" id="stat-vel">16.0 m/s</span>
+        </div>
+        <div class="stat-box">
+          <span class="label">Spikes Smoothed</span>
+          <span class="value" id="stat-spikes">3 / 3</span>
+        </div>
+        <div class="stat-box">
+          <span class="label">Track Stability</span>
+          <span class="value" id="stat-stab">100%</span>
+        </div>
+        <div class="stat-box">
+          <span class="label">Total Score</span>
+          <span class="value" id="stat-score">1250</span>
+        </div>
+      </div>
+      <div class="cta-row">
+        <button id="summary-primary-btn" class="primary-cta" type="button">NEXT STAGE</button>
+        <button id="summary-replay-btn" class="secondary-cta" type="button">REPLAY</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

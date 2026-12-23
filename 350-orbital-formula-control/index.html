@@ -1,0 +1,1502 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Orbital Formula Control</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #070d18;
+      --bg-console: #0c1524;
+      --bg-panel: #101d31;
+      --bg-panel-elev: #15253e;
+      --border-dim: rgba(94, 165, 224, 0.22);
+      --border-active: #38d9f5;
+      --border-ok: #22e58a;
+      --border-err: #ff5666;
+      --cyan: #38d9f5;
+      --cyan-soft: rgba(56, 217, 245, 0.16);
+      --amber: #f7b538;
+      --amber-soft: rgba(247, 181, 56, 0.16);
+      --green: #22e58a;
+      --green-soft: rgba(34, 229, 138, 0.16);
+      --red: #ff5666;
+      --red-soft: rgba(255, 86, 102, 0.18);
+      --text-main: #eaf3ff;
+      --text-muted: #8ea7c7;
+      --font-ui: 'Chakra Petch', system-ui, sans-serif;
+      --font-mono: 'Space Mono', ui-monospace, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+    }
+
+    /* Fullscreen ambient launchpad canvas (visible on title & during launch, framed in gameplay) */
+    #app-root {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: radial-gradient(circle at 20% 20%, #10203a 0%, #070d18 70%);
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+
+    /* Subtle scanline grid texture */
+    #app-root::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(56, 217, 245, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 217, 245, 0.03) 1px, transparent 1px);
+      background-size: 32px 32px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Top Mission Control Bar */
+    #top-bar {
+      position: relative;
+      z-index: 10;
+      height: 52px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 16px;
+      background: rgba(9, 17, 30, 0.94);
+      border-bottom: 1px solid var(--border-dim);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 10px var(--cyan);
+      flex-shrink: 0;
+    }
+
+    .status-dot.green {
+      background: var(--green);
+      box-shadow: 0 0 12px var(--green);
+    }
+
+    .mission-title-wrap {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+      min-width: 0;
+    }
+
+    .mission-kicker {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      color: var(--cyan);
+      text-transform: uppercase;
+    }
+
+    .mission-name {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    /* Stage Progress LED Strip */
+    .stage-leds {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stage-led {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border-dim);
+      background: rgba(16, 29, 49, 0.85);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      transition: all 0.25s ease;
+    }
+
+    .stage-led .led-pip {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #2c405e;
+    }
+
+    .stage-led.active {
+      border-color: var(--cyan);
+      color: var(--text-main);
+      background: var(--cyan-soft);
+    }
+
+    .stage-led.active .led-pip {
+      background: var(--cyan);
+      box-shadow: 0 0 8px var(--cyan);
+    }
+
+    .stage-led.verified {
+      border-color: var(--green);
+      color: var(--green);
+      background: var(--green-soft);
+    }
+
+    .stage-led.verified .led-pip {
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .score-pill {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: rgba(18, 34, 58, 0.9);
+      border: 1px solid var(--border-dim);
+      color: var(--amber);
+      white-space: nowrap;
+    }
+
+    .hud-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border-dim);
+      background: var(--bg-panel-elev);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .hud-btn:hover {
+      border-color: var(--cyan);
+      background: #1b3152;
+    }
+
+    .hud-btn:active {
+      transform: scale(0.96);
+    }
+
+    .hud-btn.formula-btn {
+      border-color: var(--amber);
+      color: #fff6e0;
+      background: linear-gradient(180deg, rgba(247, 181, 56, 0.28), rgba(247, 181, 56, 0.12));
+    }
+
+    .hud-btn.formula-btn.open {
+      background: var(--amber);
+      color: #09111e;
+    }
+
+    /* Main Deck Grid */
+    #console-deck {
+      position: relative;
+      z-index: 5;
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(280px, 34%) 1fr;
+      gap: 12px;
+      padding: 12px;
+      transition: filter 0.3s ease;
+    }
+
+    #console-deck.all-green {
+      box-shadow: inset 0 0 60px rgba(34, 229, 138, 0.16);
+    }
+
+    /* Left Column: Animated Launchpad Window */
+    #launchpad-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    #launchpad-frame {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      border-radius: 10px;
+      border: 1.5px solid var(--border-dim);
+      background: #060b14;
+      overflow: hidden;
+      box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.7), 0 8px 24px rgba(0, 0, 0, 0.35);
+      transition: border-color 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    #launchpad-frame.ready-green {
+      border-color: var(--green);
+      box-shadow: 0 0 24px rgba(34, 229, 138, 0.32), inset 0 0 24px rgba(34, 229, 138, 0.14);
+    }
+
+    #launchpad-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .pad-hud-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .pad-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 4px;
+      background: rgba(7, 13, 24, 0.78);
+      border: 1px solid rgba(56, 217, 245, 0.35);
+      color: var(--cyan);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+    }
+
+    .pad-badge.green {
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    .pad-hud-bottom {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 6px;
+      background: rgba(7, 13, 24, 0.84);
+      border: 1px solid rgba(94, 165, 224, 0.25);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      pointer-events: none;
+    }
+
+    .pad-readout-label {
+      color: var(--text-muted);
+      font-size: 10px;
+      display: block;
+    }
+
+    .pad-readout-val {
+      color: var(--text-main);
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    /* Telemetry Feed Bar under Launchpad */
+    #telemetry-log {
+      flex-shrink: 0;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: rgba(12, 22, 38, 0.94);
+      border: 1px solid var(--border-dim);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.4;
+      color: #b7d2f2;
+      min-height: 54px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    #telemetry-log .log-tag {
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--cyan-soft);
+      color: var(--cyan);
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    #telemetry-log.error .log-tag {
+      background: var(--red-soft);
+      color: var(--red);
+    }
+
+    #telemetry-log.ok .log-tag {
+      background: var(--green-soft);
+      color: var(--green);
+    }
+
+    /* Mobile Stage Tabs (hidden on wide desktop) */
+    #mobile-stage-tabs {
+      display: none;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .mobile-tab {
+      flex: 1;
+      height: 36px;
+      border-radius: 6px;
+      border: 1px solid var(--border-dim);
+      background: var(--bg-panel);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .mobile-tab.active {
+      border-color: var(--cyan);
+      color: var(--text-main);
+      background: var(--cyan-soft);
+    }
+
+    .mobile-tab.verified {
+      border-color: var(--green);
+      color: var(--green);
+      background: var(--green-soft);
+    }
+
+    /* Right Column: 4-Panel Telemetry Grid */
+    #panels-col {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      gap: 8px;
+    }
+
+    #panels-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .tele-panel {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 11px 13px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, rgba(17, 31, 53, 0.96), rgba(11, 21, 37, 0.98));
+      border: 1.5px solid var(--border-dim);
+      overflow: hidden;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, opacity 0.25s ease;
+    }
+
+    .tele-panel.locked {
+      opacity: 0.56;
+    }
+
+    .tele-panel.active {
+      border-color: var(--cyan);
+      box-shadow: 0 0 22px rgba(56, 217, 245, 0.18), inset 0 0 18px rgba(56, 217, 245, 0.06);
+      opacity: 1;
+    }
+
+    .tele-panel.verified {
+      border-color: var(--green);
+      box-shadow: 0 0 20px rgba(34, 229, 138, 0.2), inset 0 0 16px rgba(34, 229, 138, 0.08);
+      opacity: 1;
+    }
+
+    .tele-panel.error-shake {
+      border-color: var(--red);
+      box-shadow: 0 0 22px rgba(255, 86, 102, 0.35);
+      animation: panelShake 0.36s ease;
+    }
+
+    @keyframes panelShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      45% { transform: translateX(6px); }
+      70% { transform: translateX(-4px); }
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .panel-title-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .panel-num {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(56, 217, 245, 0.18);
+      color: var(--cyan);
+      flex-shrink: 0;
+    }
+
+    .tele-panel.verified .panel-num {
+      background: var(--green-soft);
+      color: var(--green);
+    }
+
+    .panel-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: var(--text-main);
+    }
+
+    .panel-status-chip {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .tele-panel.active .panel-status-chip {
+      background: var(--cyan-soft);
+      color: var(--cyan);
+    }
+
+    .tele-panel.verified .panel-status-chip {
+      background: var(--green-soft);
+      color: var(--green);
+    }
+
+    /* Chain input pill + mission brief */
+    .panel-brief {
+      font-size: 12px;
+      line-height: 1.32;
+      color: #c5daf4;
+      background: rgba(6, 12, 22, 0.55);
+      border: 1px solid rgba(94, 165, 224, 0.16);
+      border-radius: 6px;
+      padding: 6px 8px;
+      flex-shrink: 0;
+    }
+
+    .panel-brief strong {
+      color: var(--amber);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+
+    .chain-tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--green-soft);
+      color: var(--green);
+      margin-right: 4px;
+    }
+
+    /* Mini graph / visualization inside panel */
+    .panel-viz-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 58px;
+      border-radius: 6px;
+      background: #08111f;
+      border: 1px solid rgba(56, 217, 245, 0.16);
+      overflow: hidden;
+    }
+
+    .panel-viz-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .formula-pin {
+      position: absolute;
+      top: 4px;
+      right: 6px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--amber);
+      background: rgba(8, 17, 31, 0.85);
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid rgba(247, 181, 56, 0.35);
+      pointer-events: none;
+    }
+
+    /* Slider Controls */
+    .controls-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .slider-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+    }
+
+    .slider-name {
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .slider-val {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--cyan);
+    }
+
+    .tele-panel.verified .slider-val {
+      color: var(--green);
+    }
+
+    .slider-input-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .nudge-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 5px;
+      border: 1px solid var(--border-dim);
+      background: #142642;
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .nudge-btn:hover:not(:disabled) {
+      border-color: var(--cyan);
+      background: #1d355a;
+    }
+
+    .nudge-btn:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+
+    input[type="range"].tele-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 8px;
+      border-radius: 4px;
+      background: #1b304e;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].tele-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--cyan);
+      border: 2px solid #091322;
+      box-shadow: 0 0 10px rgba(56, 217, 245, 0.7);
+      cursor: pointer;
+    }
+
+    input[type="range"].tele-slider::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--cyan);
+      border: 2px solid #091322;
+      box-shadow: 0 0 10px rgba(56, 217, 245, 0.7);
+      cursor: pointer;
+    }
+
+    .tele-panel.verified input[type="range"].tele-slider::-webkit-slider-thumb {
+      background: var(--green);
+      box-shadow: 0 0 10px rgba(34, 229, 138, 0.7);
+    }
+
+    input[type="range"].tele-slider:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+
+    .panel-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .live-output {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #a8c7ea;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .live-output b {
+      color: var(--text-main);
+    }
+
+    .verify-btn {
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 6px;
+      border: 1px solid var(--cyan);
+      background: linear-gradient(180deg, #1b9cc4, #116f93);
+      color: #ffffff;
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .verify-btn:hover:not(:disabled) {
+      filter: brightness(1.15);
+    }
+
+    .verify-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .verify-btn:disabled {
+      opacity: 0.42;
+      cursor: default;
+      border-color: var(--border-dim);
+      background: #1a2a42;
+    }
+
+    .tele-panel.verified .verify-btn {
+      border-color: var(--green);
+      background: var(--green-soft);
+      color: var(--green);
+      opacity: 1;
+    }
+
+    /* Slide-Out GED/SAT Formula Sheet Drawer */
+    body.on-title #top-bar,
+    body.on-title #panels-col,
+    body.on-title .pad-hud-top,
+    body.on-title .pad-hud-bottom,
+    body.on-title #telemetry-log {
+      visibility: hidden;
+    }
+
+    #formula-drawer {
+      position: fixed;
+      top: 52px;
+      right: 0;
+      bottom: 0;
+      width: min(350px, 90vw);
+      z-index: 30;
+      background: rgba(11, 20, 36, 0.98);
+      border-left: 2px solid var(--amber);
+      box-shadow: -12px 0 36px rgba(0, 0, 0, 0.65);
+      transform: translateX(102%);
+      visibility: hidden;
+      pointer-events: none;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.28s ease;
+      display: flex;
+      flex-direction: column;
+      padding: 14px 16px;
+      gap: 10px;
+      overflow-y: auto;
+    }
+
+    #formula-drawer.open {
+      transform: translateX(0);
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(247, 181, 56, 0.3);
+      padding-bottom: 8px;
+    }
+
+    .drawer-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--amber);
+      letter-spacing: 0.06em;
+    }
+
+    .drawer-sub {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .formula-card {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(18, 32, 54, 0.9);
+      border: 1px solid var(--border-dim);
+      cursor: pointer;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .formula-card:hover,
+    .formula-card.highlighted {
+      border-color: var(--amber);
+      background: rgba(247, 181, 56, 0.1);
+    }
+
+    .formula-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+
+    .formula-card-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--cyan);
+    }
+
+    .formula-card-stage {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--amber);
+    }
+
+    .formula-eq {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #ffffff;
+      background: rgba(6, 12, 22, 0.72);
+      padding: 5px 8px;
+      border-radius: 5px;
+      margin: 5px 0;
+      border-left: 3px solid var(--amber);
+    }
+
+    .formula-notes {
+      font-size: 11.5px;
+      line-height: 1.38;
+      color: #b7cee9;
+    }
+
+    /* Title Screen Overlay over Live Launchpad */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 42%, rgba(8, 17, 32, 0.56), rgba(5, 10, 20, 0.88));
+      padding: 20px;
+      transition: opacity 0.35s ease;
+    }
+
+    #title-overlay.hidden {
+      display: none;
+    }
+
+    .title-card {
+      width: min(560px, 94vw);
+      padding: 28px 30px;
+      border-radius: 14px;
+      background: rgba(10, 19, 35, 0.92);
+      border: 1.5px solid rgba(56, 217, 245, 0.55);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 36px rgba(56, 217, 245, 0.16);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .title-kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      color: var(--amber);
+      padding: 4px 10px;
+      border-radius: 99px;
+      border: 1px solid rgba(247, 181, 56, 0.45);
+      background: rgba(247, 181, 56, 0.1);
+    }
+
+    .title-h1 {
+      margin: 0;
+      font-size: clamp(28px, 4.4vw, 42px);
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      line-height: 1.05;
+      color: #ffffff;
+      text-shadow: 0 0 24px rgba(56, 217, 245, 0.4);
+    }
+
+    .title-desc {
+      margin: 0;
+      font-size: 14.5px;
+      line-height: 1.45;
+      color: #bdd5f2;
+      max-width: 460px;
+    }
+
+    .title-pillars {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      width: 100%;
+    }
+
+    .pillar-chip {
+      padding: 7px 6px;
+      border-radius: 7px;
+      background: rgba(19, 36, 61, 0.85);
+      border: 1px solid var(--border-dim);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--cyan);
+      line-height: 1.3;
+    }
+
+    .pillar-chip span {
+      display: block;
+      color: var(--text-muted);
+      font-size: 9.5px;
+      margin-top: 2px;
+    }
+
+    .primary-cta {
+      min-width: 220px;
+      height: 48px;
+      padding: 0 28px;
+      border-radius: 8px;
+      border: 1.5px solid #6be8ff;
+      background: linear-gradient(180deg, #22b6de, #12799e);
+      color: #ffffff;
+      font-family: var(--font-ui);
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(56, 217, 245, 0.38);
+      transition: transform 0.14s ease, filter 0.18s ease;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.14);
+    }
+
+    .primary-cta:active {
+      transform: scale(0.97);
+    }
+
+    .title-best {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    /* Mission Complete Overlay */
+    #complete-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(180deg, rgba(6, 12, 24, 0.12) 0%, rgba(6, 12, 24, 0.78) 65%, rgba(6, 12, 24, 0.94) 100%);
+    }
+
+    #complete-overlay.visible {
+      display: flex;
+    }
+
+    .complete-card {
+      width: min(560px, 94vw);
+      padding: 20px 24px;
+      border-radius: 12px;
+      background: rgba(10, 22, 34, 0.95);
+      border: 1.5px solid var(--green);
+      box-shadow: 0 0 36px rgba(34, 229, 138, 0.28);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      text-align: center;
+    }
+
+    .complete-title {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--green);
+      letter-spacing: 0.05em;
+    }
+
+    .complete-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .stat-box {
+      padding: 8px;
+      border-radius: 7px;
+      background: rgba(16, 33, 52, 0.9);
+      border: 1px solid rgba(34, 229, 138, 0.25);
+    }
+
+    .stat-box .stat-k {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      display: block;
+    }
+
+    .stat-box .stat-v {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .complete-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Compact / Mobile Landscape Mode (844x390 and narrow viewports) */
+    @media (max-width: 900px), (max-height: 520px) {
+      #top-bar {
+        height: 42px;
+        padding: 0 10px;
+      }
+
+      .stage-leds {
+        display: none;
+      }
+
+      .mission-kicker {
+        display: none;
+      }
+
+      .mission-name {
+        font-size: 14px;
+      }
+
+      .hud-btn {
+        height: 34px;
+        padding: 0 10px;
+        font-size: 12px;
+      }
+
+      #console-deck {
+        grid-template-columns: 34% 1fr;
+        gap: 8px;
+        padding: 8px;
+      }
+
+      #telemetry-log {
+        min-height: 36px;
+        padding: 5px 8px;
+        font-size: 10px;
+      }
+
+      #mobile-stage-tabs {
+        display: flex;
+      }
+
+      #panels-grid {
+        display: block;
+        position: relative;
+      }
+
+      .tele-panel {
+        display: none;
+        height: 100%;
+        padding: 9px 11px;
+        gap: 5px;
+      }
+
+      .tele-panel.mobile-focused {
+        display: flex;
+      }
+
+      .nudge-btn {
+        width: 36px;
+        height: 36px;
+      }
+
+      input[type="range"].tele-slider::-webkit-slider-thumb {
+        width: 24px;
+        height: 24px;
+      }
+
+      .verify-btn {
+        height: 38px;
+        padding: 0 16px;
+      }
+
+      #formula-drawer {
+        top: 42px;
+      }
+
+      .title-card {
+        padding: 16px 20px;
+        gap: 10px;
+      }
+
+      .title-pillars {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 5px;
+      }
+    }
+  </style>
+</head>
+<body class="on-title">
+  <div id="app-root">
+    <!-- Top Mission Control Bar -->
+    <header id="top-bar">
+      <div class="brand-group">
+        <span class="status-dot" id="global-status-dot"></span>
+        <div class="mission-title-wrap">
+          <span class="mission-kicker">ORBITAL FORMULA CONTROL</span>
+          <span class="mission-name" id="mission-header-name">MISSION 01: AURORA-1</span>
+        </div>
+      </div>
+
+      <div class="stage-leds" id="stage-leds">
+        <div class="stage-led active" data-stage="0"><span class="led-pip"></span>1. BUDGET</div>
+        <div class="stage-led" data-stage="1"><span class="led-pip"></span>2. APOGEE</div>
+        <div class="stage-led" data-stage="2"><span class="led-pip"></span>3. TANK</div>
+        <div class="stage-led" data-stage="3"><span class="led-pip"></span>4. QA</div>
+      </div>
+
+      <div class="hud-actions">
+        <div class="score-pill" id="score-pill">PTS 0</div>
+        <button class="hud-btn" id="mute-btn" type="button" aria-label="Toggle audio">AUDIO ON</button>
+        <button class="hud-btn formula-btn" id="formula-toggle-btn" type="button">FORMULAS [F]</button>
+      </div>
+    </header>
+
+    <!-- Main Mission Control Deck -->
+    <main id="console-deck">
+      <!-- Left: Animated Launchpad Window -->
+      <section id="launchpad-col">
+        <div id="launchpad-frame">
+          <canvas id="launchpad-canvas"></canvas>
+          <div class="pad-hud-top">
+            <span class="pad-badge" id="pad-status-badge">PAD-04 // PRE-FLIGHT</span>
+            <span class="pad-badge" id="pad-mission-badge">M1 / 3</span>
+          </div>
+          <div class="pad-hud-bottom">
+            <div>
+              <span class="pad-readout-label">PAYLOAD</span>
+              <span class="pad-readout-val" id="pad-val-mass">-- kg</span>
+            </div>
+            <div>
+              <span class="pad-readout-label">VELOCITY</span>
+              <span class="pad-readout-val" id="pad-val-vel">-- ft/s</span>
+            </div>
+            <div>
+              <span class="pad-readout-label">FUEL VOL</span>
+              <span class="pad-readout-val" id="pad-val-vol">-- ft³</span>
+            </div>
+            <div>
+              <span class="pad-readout-label">QA CHECK</span>
+              <span class="pad-readout-val" id="pad-val-qa">WAIT</span>
+            </div>
+          </div>
+        </div>
+        <div id="telemetry-log">
+          <span class="log-tag" id="log-tag">SYS</span>
+          <span id="log-message">Stage 1 online. Use y = mx + b from the Formula Sheet to set payload mass.</span>
+        </div>
+      </section>
+
+      <!-- Right: Four Sequential Telemetry Panels -->
+      <section id="panels-col">
+        <div id="mobile-stage-tabs">
+          <button class="mobile-tab active" data-tab="0" type="button">1. COST</button>
+          <button class="mobile-tab" data-tab="1" type="button">2. HEIGHT</button>
+          <button class="mobile-tab" data-tab="2" type="button">3. TANK</button>
+          <button class="mobile-tab" data-tab="3" type="button">4. QA</button>
+        </div>
+
+        <div id="panels-grid">
+          <!-- Panel 1: Linear Cost Budgeting -->
+          <article class="tele-panel active mobile-focused" id="panel-0" data-stage="0">
+            <div class="panel-header">
+              <div class="panel-title-group">
+                <span class="panel-num">01</span>
+                <span class="panel-title">LINEAR COST BUDGET</span>
+              </div>
+              <span class="panel-status-chip" id="status-0">ACTIVE</span>
+            </div>
+            <div class="panel-brief" id="brief-0"></div>
+            <div class="panel-viz-wrap">
+              <canvas class="panel-viz-canvas" id="viz-0"></canvas>
+              <span class="formula-pin">y = mx + b</span>
+            </div>
+            <div class="controls-stack">
+              <div class="slider-row">
+                <div class="slider-label-row">
+                  <span class="slider-name">Payload Mass (x)</span>
+                  <span class="slider-val" id="val-0-x">20 kg</span>
+                </div>
+                <div class="slider-input-group">
+                  <button class="nudge-btn" data-nudge="0-x:-1" type="button">-</button>
+                  <input class="tele-slider" id="slider-0-x" type="range" min="10" max="100" step="1" value="20">
+                  <button class="nudge-btn" data-nudge="0-x:1" type="button">+</button>
+                </div>
+              </div>
+            </div>
+            <div class="panel-footer">
+              <span class="live-output" id="out-0">Cost y: <b>$24,000</b></span>
+              <button class="verify-btn" id="verify-0" type="button">VERIFY STAGE 1</button>
+            </div>
+          </article>
+
+          <!-- Panel 2: Quadratic Launch Height -->
+          <article class="tele-panel locked" id="panel-1" data-stage="1">
+            <div class="panel-header">
+              <div class="panel-title-group">
+                <span class="panel-num">02</span>
+                <span class="panel-title">QUADRATIC APOGEE</span>
+              </div>
+              <span class="panel-status-chip" id="status-1">LOCKED</span>
+            </div>
+            <div class="panel-brief" id="brief-1"></div>
+            <div class="panel-viz-wrap">
+              <canvas class="panel-viz-canvas" id="viz-1"></canvas>
+              <span class="formula-pin">h(t) = -16t² + v₀t + h₀</span>
+            </div>
+            <div class="controls-stack">
+              <div class="slider-row">
+                <div class="slider-label-row">
+                  <span class="slider-name">Initial Velocity (v₀)</span>
+                  <span class="slider-val" id="val-1-v0">120 ft/s</span>
+                </div>
+                <div class="slider-input-group">
+                  <button class="nudge-btn" data-nudge="1-v0:-5" type="button">-</button>
+                  <input class="tele-slider" id="slider-1-v0" type="range" min="100" max="420" step="5" value="120" disabled>
+                  <button class="nudge-btn" data-nudge="1-v0:5" type="button">+</button>
+                </div>
+              </div>
+            </div>
+            <div class="panel-footer">
+              <span class="live-output" id="out-1">Height h(t): <b>-- ft</b></span>
+              <button class="verify-btn" id="verify-1" type="button" disabled>VERIFY STAGE 2</button>
+            </div>
+          </article>
+
+          <!-- Panel 3: Cylindrical Fuel-Tank Volume -->
+          <article class="tele-panel locked" id="panel-2" data-stage="2">
+            <div class="panel-header">
+              <div class="panel-title-group">
+                <span class="panel-num">03</span>
+                <span class="panel-title">CYLINDER FUEL TANK</span>
+              </div>
+              <span class="panel-status-chip" id="status-2">LOCKED</span>
+            </div>
+            <div class="panel-brief" id="brief-2"></div>
+            <div class="panel-viz-wrap">
+              <canvas class="panel-viz-canvas" id="viz-2"></canvas>
+              <span class="formula-pin">V = πr²h (π≈3.14)</span>
+            </div>
+            <div class="controls-stack">
+              <div class="slider-row">
+                <div class="slider-label-row">
+                  <span class="slider-name">Radius (r)</span>
+                  <span class="slider-val" id="val-2-r">2 ft</span>
+                </div>
+                <div class="slider-input-group">
+                  <button class="nudge-btn" data-nudge="2-r:-1" type="button">-</button>
+                  <input class="tele-slider" id="slider-2-r" type="range" min="1" max="6" step="1" value="2" disabled>
+                  <button class="nudge-btn" data-nudge="2-r:1" type="button">+</button>
+                </div>
+              </div>
+              <div class="slider-row">
+                <div class="slider-label-row">
+                  <span class="slider-name">Tank Height (h)</span>
+                  <span class="slider-val" id="val-2-h">5 ft</span>
+                </div>
+                <div class="slider-input-group">
+                  <button class="nudge-btn" data-nudge="2-h:-1" type="button">-</button>
+                  <input class="tele-slider" id="slider-2-h" type="range" min="2" max="20" step="1" value="5" disabled>
+                  <button class="nudge-btn" data-nudge="2-h:1" type="button">+</button>
+                </div>
+              </div>
+            </div>
+            <div class="panel-footer">
+              <span class="live-output" id="out-2">Tank Vol V: <b>-- ft³</b></span>
+              <button class="verify-btn" id="verify-2" type="button" disabled>VERIFY STAGE 3</button>
+            </div>
+          </article>
+
+          <!-- Panel 4: Statistical Sensor QA -->
+          <article class="tele-panel locked" id="panel-3" data-stage="3">
+            <div class="panel-header">
+              <div class="panel-title-group">
+                <span class="panel-num">04</span>
+                <span class="panel-title">SENSOR QA STATS</span>
+              </div>
+              <span class="panel-status-chip" id="status-3">LOCKED</span>
+            </div>
+            <div class="panel-brief" id="brief-3"></div>
+            <div class="panel-viz-wrap">
+              <canvas class="panel-viz-canvas" id="viz-3"></canvas>
+              <span class="formula-pin" id="pin-3">Mean = Σx / n</span>
+            </div>
+            <div class="controls-stack">
+              <div class="slider-row">
+                <div class="slider-label-row">
+                  <span class="slider-name" id="label-3-stat">Calibration Value</span>
+                  <span class="slider-val" id="val-3-s">80</span>
+                </div>
+                <div class="slider-input-group">
+                  <button class="nudge-btn" data-nudge="3-s:-1" type="button">-</button>
+                  <input class="tele-slider" id="slider-3-s" type="range" min="0" max="150" step="1" value="80" disabled>
+                  <button class="nudge-btn" data-nudge="3-s:1" type="button">+</button>
+                </div>
+              </div>
+            </div>
+            <div class="panel-footer">
+              <span class="live-output" id="out-3">QA Status: <b>PENDING</b></span>
+              <button class="verify-btn" id="verify-3" type="button" disabled>CLEAR FOR LIFTOFF</button>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <!-- Slide-Out GED/SAT Formula Reference Drawer -->
+    <aside id="formula-drawer" aria-label="GED and SAT Formula Reference Sheet">
+      <div class="drawer-header">
+        <div>
+          <div class="drawer-title">GED / SAT FORMULA SHEET</div>
+          <div class="drawer-sub">OFFICIAL MISSION REFERENCE CARD</div>
+        </div>
+        <button class="hud-btn" id="drawer-close-btn" type="button">CLOSE</button>
+      </div>
+
+      <div class="formula-card" data-formula-stage="0">
+        <div class="formula-card-head">
+          <span class="formula-card-title">1. Linear Equations &amp; Slope</span>
+          <span class="formula-card-stage">STAGE 01</span>
+        </div>
+        <div class="formula-eq">y = mx + b</div>
+        <div class="formula-notes">
+          <b>m</b> = rate (cost per kg), <b>b</b> = fixed fee (y-intercept).<br>
+          Solve for mass <b>x</b>: <code>x = (y - b) / m</code>
+        </div>
+      </div>
+
+      <div class="formula-card" data-formula-stage="1">
+        <div class="formula-card-head">
+          <span class="formula-card-title">2. Quadratic Projectile Height</span>
+          <span class="formula-card-stage">STAGE 02</span>
+        </div>
+        <div class="formula-eq">h(t) = -16t² + v₀t + h₀</div>
+        <div class="formula-notes">
+          <b>t</b> = flight time (s), <b>h₀</b> = pad height (ft), <b>v₀</b> = initial velocity (ft/s).<br>
+          Solve for <b>v₀</b>: <code>v₀ = (h(t) + 16t² - h₀) / t</code>
+        </div>
+      </div>
+
+      <div class="formula-card" data-formula-stage="2">
+        <div class="formula-card-head">
+          <span class="formula-card-title">3. Right Cylinder Volume</span>
+          <span class="formula-card-stage">STAGE 03</span>
+        </div>
+        <div class="formula-eq">V = πr²h &nbsp;(π ≈ 3.14)</div>
+        <div class="formula-notes">
+          <b>r</b> = tank radius (ft), <b>h</b> = tank height (ft).<br>
+          First square <b>r</b>, then multiply by <b>h</b> and <b>3.14</b>.
+        </div>
+      </div>
+
+      <div class="formula-card" data-formula-stage="3">
+        <div class="formula-card-head">
+          <span class="formula-card-title">4. Data &amp; Statistics QA</span>
+          <span class="formula-card-stage">STAGE 04</span>
+        </div>
+        <div class="formula-eq">Mean = Σx / n &nbsp;|&nbsp; Range = Max - Min</div>
+        <div class="formula-notes">
+          <b>Mean</b>: sum all readings and divide by count <b>n</b>.<br>
+          <b>Median</b>: sort values low-to-high and pick the middle value.<br>
+          <b>Range</b>: subtract the smallest reading from the largest.
+        </div>
+      </div>
+    </aside>
+
+    <!-- Title Overlay -->
+    <div id="title-overlay">
+      <div class="title-card">
+        <span class="title-kicker">GED / SAT CAPSTONE SIMULATION</span>
+        <h1 class="title-h1">ORBITAL FORMULA CONTROL</h1>
+        <p class="title-desc">
+          Take command of the four-station launch console. Pull exact formulas from the reference drawer, chain each verified stage into the next, and send the community micro-satellite into orbit.
+        </p>
+        <div class="title-pillars">
+          <div class="pillar-chip">y = mx + b<span>Budget</span></div>
+          <div class="pillar-chip">-16t² + v₀t<span>Apogee</span></div>
+          <div class="pillar-chip">V = πr²h<span>Fuel Tank</span></div>
+          <div class="pillar-chip">Mean / Med<span>Sensor QA</span></div>
+        </div>
+        <button class="primary-cta" id="start-btn" type="button">LAUNCH CONSOLE</button>
+        <div class="title-best" id="title-best-line">MISSIONS CLEARED: 0 &nbsp;|&nbsp; HIGH SCORE: 0</div>
+      </div>
+    </div>
+
+    <!-- Mission Complete Debrief Overlay -->
+    <div id="complete-overlay">
+      <div class="complete-card">
+        <h2 class="complete-title" id="complete-heading">ORBIT ACHIEVED!</h2>
+        <div class="complete-stats">
+          <div class="stat-box">
+            <span class="stat-k">MISSION SCORE</span>
+            <span class="stat-v" id="stat-score">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-k">ACCURACY</span>
+            <span class="stat-v" id="stat-acc">100%</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-k">HIGH SCORE</span>
+            <span class="stat-v" id="stat-best">0</span>
+          </div>
+        </div>
+        <div class="complete-actions">
+          <button class="primary-cta" id="next-mission-btn" type="button">NEXT MISSION</button>
+          <button class="hud-btn" id="replay-mission-btn" type="button">REPLAY</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

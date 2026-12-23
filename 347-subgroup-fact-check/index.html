@@ -1,0 +1,1255 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Subgroup Fact Check</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --paper: #F6F4EE;
+      --card: #FFFFFF;
+      --paper-alt: #EFECE3;
+      --ink: #132238;
+      --ink-muted: #475569;
+      --border: #D5D0C3;
+      --teal: #0D7A72;
+      --teal-soft: #E3F4F2;
+      --teal-border: #14968C;
+      --amber: #D97706;
+      --amber-soft: #FEF3C7;
+      --coral: #DC2626;
+      --coral-soft: #FEE2E2;
+      --font-serif: 'Spectral', Georgia, serif;
+      --font-mono: 'Space Mono', ui-monospace, monospace;
+      --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      user-select: none;
+    }
+
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      pointer-events: none;
+      touch-action: none;
+      z-index: 0;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ================= TITLE SCREEN ================= */
+    #title-screen {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .masthead-card {
+      width: min(720px, 100%);
+      background: rgba(255, 255, 255, 0.96);
+      border: 2px solid var(--ink);
+      box-shadow: 8px 8px 0 rgba(19, 34, 56, 0.14);
+      padding: clamp(20px, 4vw, 38px) clamp(20px, 4.5vw, 44px);
+      text-align: center;
+      position: relative;
+    }
+
+    .masthead-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--teal);
+      background: var(--teal-soft);
+      border: 1px solid var(--teal-border);
+      padding: 4px 12px;
+      margin-bottom: 14px;
+    }
+
+    .masthead-title {
+      font-family: var(--font-serif);
+      font-size: clamp(32px, 5.2vw, 52px);
+      font-weight: 700;
+      line-height: 1.05;
+      color: var(--ink);
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+    }
+
+    .masthead-rule {
+      height: 3px;
+      border-top: 2px solid var(--ink);
+      border-bottom: 1px solid var(--ink);
+      margin: 12px auto 16px;
+      width: 78%;
+    }
+
+    .masthead-premise {
+      font-size: clamp(14px, 1.8vw, 17px);
+      line-height: 1.45;
+      color: var(--ink-muted);
+      max-width: 560px;
+      margin: 0 auto 20px;
+    }
+
+    .title-steps-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 22px;
+      text-align: left;
+    }
+
+    .title-step-pill {
+      background: var(--paper);
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      border-top: 3px solid var(--teal);
+    }
+
+    .title-step-pill:nth-child(2) {
+      border-top-color: var(--amber);
+    }
+
+    .title-step-pill:nth-child(3) {
+      border-top-color: var(--coral);
+    }
+
+    .title-step-num {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      margin-bottom: 3px;
+    }
+
+    .title-step-text {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      line-height: 1.25;
+    }
+
+    .cta-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      background: var(--ink);
+      color: #FFFFFF;
+      border: 2px solid var(--ink);
+      padding: 13px 30px;
+      min-height: 48px;
+      cursor: pointer;
+      box-shadow: 4px 4px 0 var(--teal);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      background: var(--teal);
+      border-color: var(--ink);
+    }
+
+    .btn-primary:active {
+      transform: translate(2px, 2px);
+      box-shadow: 2px 2px 0 var(--teal);
+    }
+
+    .best-record-badge {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-top: 14px;
+    }
+
+    /* ================= HUD TOP BAR ================= */
+    #game-screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 0;
+      max-width: 1280px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .hud-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--ink);
+      color: #FFFFFF;
+      padding: 7px 14px;
+      flex-shrink: 0;
+      border-bottom: 3px solid var(--teal);
+    }
+
+    .hud-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .hud-logo {
+      font-family: var(--font-serif);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+
+    .hud-case-pill {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--teal);
+      color: #FFFFFF;
+      padding: 3px 9px;
+      white-space: nowrap;
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+    }
+
+    .hud-stat {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .hud-stat-label {
+      color: #94A3B8;
+      font-size: 11px;
+    }
+
+    .hud-stat-val {
+      font-weight: 700;
+      color: #FFFFFF;
+    }
+
+    .mute-btn {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.12);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      padding: 6px 10px;
+      min-width: 44px;
+      min-height: 34px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .mute-btn:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    /* ================= HEADLINE BANNER ================= */
+    .headline-banner {
+      background: var(--card);
+      border: 1.5px solid var(--ink);
+      padding: 10px 16px;
+      flex-shrink: 0;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .headline-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .desk-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      background: var(--ink);
+      color: #FFFFFF;
+      padding: 2px 8px;
+    }
+
+    .sample-note {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .headline-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .headline-text {
+      font-family: var(--font-serif);
+      font-size: clamp(18px, 2.2vw, 25px);
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--ink);
+    }
+
+    .headline-text.corrected {
+      color: var(--teal);
+    }
+
+    .verdict-stamp {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      padding: 4px 12px;
+      border: 3px solid var(--coral);
+      color: var(--coral);
+      background: var(--coral-soft);
+      transform: rotate(-4deg) scale(1);
+      white-space: nowrap;
+      flex-shrink: 0;
+      animation: stampPop 0.28s cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
+    }
+
+    .verdict-stamp.verified {
+      border-color: var(--teal);
+      color: var(--teal);
+      background: var(--teal-soft);
+    }
+
+    @keyframes stampPop {
+      0% { transform: rotate(-10deg) scale(1.7); opacity: 0; }
+      100% { transform: rotate(-4deg) scale(1); opacity: 1; }
+    }
+
+    .prompt-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--amber-soft);
+      border-left: 4px solid var(--amber);
+      padding: 6px 10px;
+      font-size: 14px;
+      line-height: 1.3;
+      color: var(--ink);
+    }
+
+    .prompt-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: #92400E;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    /* ================= MAIN 2-COLUMN GRID ================= */
+    .workspace-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 10px;
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      flex-shrink: 0;
+    }
+
+    .panel-title {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .filter-status-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      background: var(--paper-alt);
+      color: var(--ink-muted);
+      border: 1px solid var(--border);
+    }
+
+    .filter-status-pill.locked {
+      background: var(--teal-soft);
+      color: var(--teal);
+      border-color: var(--teal-border);
+    }
+
+    /* ================= INTERACTIVE TWO-WAY TABLE ================= */
+    .table-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 0;
+    }
+
+    .freq-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 4px;
+      table-layout: fixed;
+    }
+
+    .freq-table th,
+    .freq-table td {
+      text-align: center;
+      vertical-align: middle;
+      padding: 0;
+      transition: opacity 0.28s ease, filter 0.28s ease, background 0.2s ease;
+    }
+
+    .corner-cell {
+      background: var(--paper);
+      border: 1px solid var(--border);
+      padding: 8px 6px !important;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+      line-height: 1.25;
+    }
+
+    .filter-btn {
+      width: 100%;
+      min-height: 46px;
+      padding: 7px 6px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      background: var(--paper);
+      border: 2px solid var(--ink);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: background 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
+    }
+
+    .filter-btn:hover:not(:disabled) {
+      background: var(--teal-soft);
+      border-color: var(--teal);
+    }
+
+    .filter-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .filter-btn.step1-pulse {
+      border-color: var(--teal);
+      box-shadow: 0 0 0 2px rgba(13, 122, 114, 0.16);
+    }
+
+    .filter-btn .filter-hint {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--teal);
+      text-transform: uppercase;
+    }
+
+    .filter-btn.locked-header {
+      background: var(--teal);
+      color: #FFFFFF;
+      border-color: var(--ink);
+    }
+
+    .filter-btn.locked-header .filter-hint {
+      color: #CCFBF1;
+    }
+
+    .total-header-cell {
+      background: var(--paper-alt);
+      border: 1px solid var(--border);
+      padding: 8px 4px !important;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+    }
+
+    .data-cell {
+      background: #FFFFFF;
+      border: 1.5px solid var(--border);
+      padding: 12px 6px !important;
+      font-family: var(--font-mono);
+      font-size: clamp(16px, 2vw, 22px);
+      font-weight: 700;
+      color: var(--ink);
+      position: relative;
+    }
+
+    .total-cell {
+      background: var(--paper-alt);
+      border: 1.5px solid var(--border);
+      padding: 12px 6px !important;
+      font-family: var(--font-mono);
+      font-size: clamp(15px, 1.8vw, 20px);
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .grand-total-btn {
+      width: 100%;
+      min-height: 46px;
+      background: #E2E8F0;
+      border: 2px solid #94A3B8;
+      font-family: var(--font-mono);
+      font-size: clamp(15px, 1.8vw, 20px);
+      font-weight: 700;
+      color: var(--ink);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .grand-total-btn span {
+      font-size: 9px;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+    }
+
+    .grand-total-btn:hover:not(:disabled) {
+      background: #CBD5E1;
+      border-color: var(--ink);
+    }
+
+    /* Subgroup Isolation Visual States */
+    .cell-dimmed {
+      opacity: 0.22 !important;
+      filter: grayscale(100%);
+      background: #E5E7EB !important;
+    }
+
+    .cell-lit {
+      background: var(--teal-soft) !important;
+      border-color: var(--teal-border) !important;
+      color: var(--ink) !important;
+    }
+
+    .cell-numerator {
+      background: var(--amber-soft) !important;
+      border: 2.5px solid var(--amber) !important;
+      color: var(--ink) !important;
+      box-shadow: inset 0 0 0 1px rgba(217, 119, 6, 0.25);
+    }
+
+    .cell-denominator {
+      background: var(--teal) !important;
+      border: 2.5px solid var(--ink) !important;
+      color: #FFFFFF !important;
+    }
+
+    .cell-badge {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    .cell-numerator .cell-badge {
+      color: #92400E;
+    }
+
+    .cell-denominator .cell-badge {
+      color: #CCFBF1;
+    }
+
+    .shake {
+      animation: shakeAnim 0.3s ease;
+    }
+
+    @keyframes shakeAnim {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+
+    .feedback-bar {
+      margin-top: 8px;
+      min-height: 44px;
+      padding: 8px 11px;
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--ink-muted);
+      font-size: 13px;
+      line-height: 1.3;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .feedback-bar.is-error {
+      background: var(--coral-soft);
+      border-left-color: var(--coral);
+      color: #7F1D1D;
+    }
+
+    .feedback-bar.is-success {
+      background: var(--teal-soft);
+      border-left-color: var(--teal);
+      color: #115E59;
+    }
+
+    /* ================= RIGHT COLUMN: AUDIT CONSOLE + CHART ================= */
+    .steps-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 8px;
+      flex-shrink: 0;
+    }
+
+    .step-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+      padding: 5px 4px;
+      background: var(--paper);
+      border: 1.5px solid var(--border);
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
+
+    .step-pill.active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #FFFFFF;
+    }
+
+    .step-pill.done {
+      background: var(--teal-soft);
+      border-color: var(--teal);
+      color: var(--teal);
+    }
+
+    .audit-action-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 8px;
+      min-height: 0;
+    }
+
+    .step-instruction {
+      font-size: 14px;
+      line-height: 1.35;
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .formula-box {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      background: var(--paper);
+      border: 1.5px dashed var(--teal);
+      padding: 8px 10px;
+      text-align: center;
+      color: var(--ink);
+    }
+
+    .formula-num {
+      color: #B45309;
+    }
+
+    .formula-den {
+      color: var(--teal);
+    }
+
+    .percent-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .choice-btn {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      min-height: 46px;
+      padding: 9px 10px;
+      background: #FFFFFF;
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      cursor: pointer;
+      transition: background 0.14s ease, transform 0.1s ease, border-color 0.14s ease;
+      text-align: center;
+    }
+
+    .choice-btn:hover:not(:disabled) {
+      background: var(--teal-soft);
+      border-color: var(--teal);
+    }
+
+    .choice-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .choice-btn.wrong-choice {
+      background: var(--coral-soft);
+      border-color: var(--coral);
+      color: #991B1B;
+      opacity: 0.72;
+    }
+
+    .choice-btn.right-choice {
+      background: var(--teal);
+      border-color: var(--ink);
+      color: #FFFFFF;
+    }
+
+    .moe-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .moe-btn {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 700;
+      min-height: 44px;
+      padding: 8px 12px;
+      background: #FFFFFF;
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .moe-btn:hover:not(:disabled) {
+      background: var(--teal-soft);
+      border-color: var(--teal);
+    }
+
+    .moe-btn.wrong-choice {
+      background: var(--coral-soft);
+      border-color: var(--coral);
+      color: #991B1B;
+      opacity: 0.72;
+    }
+
+    .moe-btn.right-choice {
+      background: var(--teal);
+      border-color: var(--ink);
+      color: #FFFFFF;
+    }
+
+    .verdict-box {
+      background: var(--paper);
+      border: 1.5px solid var(--teal);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .verdict-summary-text {
+      font-size: 13.5px;
+      line-height: 1.38;
+      color: var(--ink);
+    }
+
+    .chart-box {
+      margin-top: 8px;
+      border: 1.5px solid var(--border);
+      background: #FAF8F3;
+      height: 152px;
+      flex-shrink: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #chart-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    /* ================= END-OF-SHIFT SUMMARY ================= */
+    #summary-screen {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .summary-card {
+      width: min(640px, 100%);
+      background: rgba(255, 255, 255, 0.97);
+      border: 2px solid var(--ink);
+      box-shadow: 8px 8px 0 rgba(19, 34, 56, 0.14);
+      padding: clamp(20px, 3.5vw, 34px);
+      text-align: center;
+    }
+
+    .rank-badge {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      padding: 5px 14px;
+      background: var(--teal);
+      color: #FFFFFF;
+      margin-bottom: 10px;
+    }
+
+    .summary-title {
+      font-family: var(--font-serif);
+      font-size: clamp(28px, 4vw, 40px);
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 14px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin: 16px 0 22px;
+    }
+
+    .summary-stat {
+      background: var(--paper);
+      border: 1.5px solid var(--border);
+      padding: 12px 8px;
+    }
+
+    .summary-stat-val {
+      font-family: var(--font-mono);
+      font-size: clamp(20px, 2.6vw, 28px);
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .summary-stat-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-top: 4px;
+      text-transform: uppercase;
+    }
+
+    /* ================= COMPACT / MOBILE LANDSCAPE (844x390) ================= */
+    @media (max-height: 460px) {
+      .app-shell {
+        padding: 4px 10px;
+      }
+      #game-screen {
+        gap: 4px;
+      }
+      .hud-bar {
+        padding: 4px 10px;
+      }
+      .hud-logo {
+        font-size: 14px;
+      }
+      .hud-stats {
+        gap: 10px;
+        font-size: 12px;
+      }
+      .mute-btn {
+        min-height: 28px;
+        padding: 3px 8px;
+      }
+      .headline-banner {
+        padding: 4px 10px;
+        gap: 2px;
+      }
+      .headline-text {
+        font-size: 14.5px;
+      }
+      .prompt-strip {
+        padding: 3px 8px;
+        font-size: 11.5px;
+      }
+      .workspace-grid {
+        gap: 6px;
+      }
+      .panel {
+        padding: 5px 8px;
+      }
+      .panel-header {
+        display: none;
+      }
+      .freq-table {
+        border-spacing: 2px;
+      }
+      .corner-cell,
+      .total-header-cell {
+        padding: 3px 3px !important;
+        font-size: 9.5px;
+        line-height: 1.1;
+      }
+      .filter-btn {
+        min-height: 30px;
+        padding: 3px 4px;
+        font-size: 11px;
+        line-height: 1.1;
+      }
+      .filter-btn .filter-hint {
+        display: none;
+      }
+      .data-cell, .total-cell {
+        padding: 4px 3px !important;
+        font-size: 13px;
+      }
+      .cell-badge {
+        font-size: 8px;
+        margin-top: 1px;
+      }
+      .grand-total-btn {
+        min-height: 30px;
+        padding: 2px 3px;
+        font-size: 13px;
+      }
+      .grand-total-btn span {
+        font-size: 8px;
+      }
+      .feedback-bar {
+        margin-top: 4px;
+        min-height: 26px;
+        padding: 3px 7px;
+        font-size: 11px;
+        line-height: 1.2;
+      }
+      .steps-bar {
+        margin-bottom: 4px;
+      }
+      .step-pill {
+        padding: 3px 2px;
+        font-size: 10px;
+      }
+      .step-instruction {
+        font-size: 11.5px;
+      }
+      .formula-box {
+        padding: 4px 8px;
+        font-size: 12px;
+      }
+      .choice-btn {
+        min-height: 34px;
+        padding: 4px 6px;
+        font-size: 13.5px;
+      }
+      .moe-btn {
+        min-height: 30px;
+        padding: 4px 8px;
+        font-size: 11px;
+      }
+      .chart-box {
+        margin-top: 4px;
+        height: 108px;
+      }
+      .masthead-card {
+        padding: 14px 22px;
+      }
+      .masthead-title {
+        font-size: 28px;
+      }
+      .masthead-rule {
+        margin: 6px auto 8px;
+      }
+      .masthead-premise {
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+      .title-steps-strip {
+        margin-bottom: 12px;
+        gap: 6px;
+      }
+      .title-step-pill {
+        padding: 6px 8px;
+      }
+      .btn-primary {
+        padding: 9px 22px;
+        min-height: 44px;
+        font-size: 14px;
+      }
+      .summary-card {
+        padding: 14px 20px;
+      }
+      .summary-grid {
+        margin: 10px 0 14px;
+      }
+    }
+
+    /* ================= NARROW / PORTRAIT FALLBACK ================= */
+    @media (max-width: 740px) and (min-height: 461px) {
+      .workspace-grid {
+        grid-template-columns: 1fr;
+        overflow-y: auto;
+      }
+      .title-steps-strip {
+        grid-template-columns: 1fr;
+      }
+      .summary-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .hud-logo {
+        font-size: 15px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bg-canvas" aria-hidden="true"></canvas>
+
+  <div class="app-shell">
+    <!-- TITLE SCREEN -->
+    <section id="title-screen" aria-label="Start Screen">
+      <div class="masthead-card">
+        <div class="masthead-kicker">DATA DESK • TWO-WAY TABLE AUDIT</div>
+        <h1 class="masthead-title">Subgroup Fact Check</h1>
+        <div class="masthead-rule"></div>
+        <p class="masthead-premise">
+          Audit live public-health and consumer-survey headlines before press time. Isolate the true conditional subgroup, catch grand-total traps, and verify margin-of-error claims.
+        </p>
+        <div class="title-steps-strip">
+          <div class="title-step-pill">
+            <div class="title-step-num">STEP 01</div>
+            <div class="title-step-text">Filter the exact "given that" row or column</div>
+          </div>
+          <div class="title-step-pill">
+            <div class="title-step-num">STEP 02</div>
+            <div class="title-step-text">Compute the true conditional percentage</div>
+          </div>
+          <div class="title-step-pill">
+            <div class="title-step-num">STEP 03</div>
+            <div class="title-step-text">Verify margin-of-error confidence bounds</div>
+          </div>
+        </div>
+        <div class="cta-row">
+          <button id="btn-start" class="btn-primary" type="button">Start Audit</button>
+        </div>
+        <div id="best-record" class="best-record-badge">6 Survey Cases • Newsroom Shift Ready</div>
+      </div>
+    </section>
+
+    <!-- GAMEPLAY SCREEN -->
+    <section id="game-screen" class="hidden" aria-label="Audit Workspace">
+      <header class="hud-bar">
+        <div class="hud-brand">
+          <span class="hud-logo">Subgroup Fact Check</span>
+          <span id="hud-case" class="hud-case-pill">CASE 1 / 6</span>
+        </div>
+        <div class="hud-stats">
+          <div class="hud-stat">
+            <span class="hud-stat-label">SCORE</span>
+            <span id="hud-score" class="hud-stat-val">0</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-stat-label">STREAK</span>
+            <span id="hud-streak" class="hud-stat-val">0</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-stat-label">ACC</span>
+            <span id="hud-acc" class="hud-stat-val">100%</span>
+          </div>
+          <button id="btn-mute" class="mute-btn" type="button" aria-label="Toggle Audio">SFX ON</button>
+        </div>
+      </header>
+
+      <div class="headline-banner">
+        <div class="headline-meta">
+          <span id="case-desk" class="desk-tag">CONSUMER DESK</span>
+          <span id="case-sample" class="sample-note">National Poll (n = 500)</span>
+        </div>
+        <div class="headline-row">
+          <h2 id="headline-text" class="headline-text"></h2>
+          <div id="verdict-stamp" class="verdict-stamp hidden">CORRECTED</div>
+        </div>
+        <div class="prompt-strip">
+          <span class="prompt-tag">Audit Prompt:</span>
+          <span id="prompt-text"></span>
+        </div>
+      </div>
+
+      <main class="workspace-grid">
+        <!-- LEFT PANEL: INTERACTIVE TWO-WAY TABLE -->
+        <section class="panel" aria-label="Interactive Two-Way Frequency Table">
+          <div class="panel-header">
+            <span class="panel-title">Two-Way Frequency Table</span>
+            <span id="filter-status" class="filter-status-pill">CLICK ROW OR COL HEADER</span>
+          </div>
+          <div class="table-wrap">
+            <table id="freq-table" class="freq-table"></table>
+          </div>
+          <div id="feedback-bar" class="feedback-bar" role="status" aria-live="polite">
+            Step 1: Click the exact row or column header named in the "given that" prompt.
+          </div>
+        </section>
+
+        <!-- RIGHT PANEL: AUDIT CONSOLE & LIVE CHART -->
+        <section class="panel" aria-label="Audit Console and Chart">
+          <div class="steps-bar">
+            <div id="step-pill-1" class="step-pill active">1. SUBGROUP</div>
+            <div id="step-pill-2" class="step-pill">2. PERCENT</div>
+            <div id="step-pill-3" class="step-pill">3. MARGIN ±</div>
+          </div>
+
+          <div id="audit-action-area" class="audit-action-area"></div>
+
+          <div class="chart-box">
+            <canvas id="chart-canvas" aria-label="Live comparison bar chart and confidence interval"></canvas>
+          </div>
+        </section>
+      </main>
+    </section>
+
+    <!-- END-OF-SHIFT SUMMARY -->
+    <section id="summary-screen" class="hidden" aria-label="Shift Summary">
+      <div class="summary-card">
+        <div id="summary-rank" class="rank-badge">CHIEF DATA EDITOR</div>
+        <h2 class="summary-title">End-of-Shift Audit Report</h2>
+        <p id="summary-sub" class="masthead-premise" style="margin-bottom: 8px;">
+          Every headline verified before going to print.
+        </p>
+        <div class="summary-grid">
+          <div class="summary-stat">
+            <div id="sum-cases" class="summary-stat-val">6/6</div>
+            <div class="summary-stat-label">Cases</div>
+          </div>
+          <div class="summary-stat">
+            <div id="sum-acc" class="summary-stat-val">100%</div>
+            <div class="summary-stat-label">Accuracy</div>
+          </div>
+          <div class="summary-stat">
+            <div id="sum-score" class="summary-stat-val">0</div>
+            <div class="summary-stat-label">Score</div>
+          </div>
+          <div class="summary-stat">
+            <div id="sum-best" class="summary-stat-val">0</div>
+            <div class="summary-stat-label">Best</div>
+          </div>
+        </div>
+        <button id="btn-replay" class="btn-primary" type="button">Play Again</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

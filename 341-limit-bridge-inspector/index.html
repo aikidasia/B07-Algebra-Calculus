@@ -1,0 +1,966 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Limit Bridge Inspector</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-panel: rgba(9, 19, 36, 0.88);
+      --bg-panel-solid: #0a1628;
+      --border-subtle: rgba(56, 189, 248, 0.28);
+      --border-strong: rgba(56, 189, 248, 0.65);
+      --cyan: #22d3ee;
+      --amber: #f59e0b;
+      --emerald: #34d399;
+      --rose: #fb7185;
+      --indigo: #818cf8;
+      --text-main: #e2e8f0;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #060d19;
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+    }
+
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Bar */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .top-left-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .plate {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .sector-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+    }
+
+    .sector-code {
+      font-family: 'Space Mono', monospace;
+      font-weight: 700;
+      font-size: 12px;
+      color: var(--cyan);
+      letter-spacing: 0.08em;
+    }
+
+    .sector-title {
+      font-weight: 700;
+      font-size: 15px;
+      color: #f8fafc;
+    }
+
+    .formula-plate {
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .formula-text {
+      font-family: 'Space Mono', monospace;
+      font-weight: 700;
+      font-size: 14px;
+      color: #7dd3fc;
+    }
+
+    .formula-note {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: var(--amber);
+    }
+
+    .top-right-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .stat-pill {
+      padding: 6px 12px;
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--emerald);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      min-width: 38px;
+      min-height: 38px;
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-panel);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(14, 34, 62, 0.95);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Main Workspace Area below top bar */
+    .hud-main {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 10px;
+      pointer-events: none;
+    }
+
+    /* Bottom-Left Telemetry + Drone Controls */
+    .telemetry-dock {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-width: 520px;
+      pointer-events: auto;
+    }
+
+    .alarm-banner {
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(251, 113, 133, 0.85);
+      background: rgba(136, 19, 55, 0.88);
+      color: #ffe4e6;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      animation: pulseAlarm 0.9s infinite alternate;
+    }
+
+    .alarm-banner.stabilized {
+      border-color: rgba(56, 189, 248, 0.85);
+      background: rgba(12, 74, 110, 0.9);
+      color: #e0f2fe;
+      animation: none;
+    }
+
+    @keyframes pulseAlarm {
+      from { box-shadow: 0 0 8px rgba(244, 63, 94, 0.35); }
+      to { box-shadow: 0 0 22px rgba(244, 63, 94, 0.85); }
+    }
+
+    .surge-btn {
+      padding: 6px 12px;
+      min-height: 36px;
+      border-radius: 6px;
+      border: 1px solid #38bdf8;
+      background: linear-gradient(135deg, #0284c7, #4f46e5);
+      color: #fff;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .surge-btn:hover {
+      filter: brightness(1.15);
+    }
+
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .drone-card {
+      padding: 8px 11px;
+      border-radius: 8px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .drone-card.left-card {
+      border-left: 3px solid var(--cyan);
+    }
+
+    .drone-card.right-card {
+      border-left: 3px solid var(--amber);
+    }
+
+    .drone-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+
+    .left-card .drone-label { color: var(--cyan); }
+    .right-card .drone-label { color: var(--amber); }
+
+    .drone-vals {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      line-height: 1.45;
+      color: #f1f5f9;
+    }
+
+    .controls-strip {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 7px 10px;
+    }
+
+    .ctrl-btn {
+      min-width: 44px;
+      min-height: 40px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(15, 29, 53, 0.92);
+      color: #e2e8f0;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .ctrl-btn:hover {
+      border-color: var(--cyan);
+    }
+
+    .ctrl-btn:active, .ctrl-btn.active {
+      background: rgba(34, 211, 238, 0.22);
+      border-color: var(--cyan);
+      color: #fff;
+    }
+
+    .ctrl-btn.primary-approach {
+      border-color: rgba(34, 211, 238, 0.55);
+      color: #a5f3fc;
+    }
+
+    .delta-readout {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-left: auto;
+      text-align: right;
+      line-height: 1.3;
+    }
+
+    .delta-readout strong {
+      color: #e2e8f0;
+    }
+
+    /* Right Inspection Console */
+    .inspect-console {
+      width: 326px;
+      max-height: calc(100dvh - 86px);
+      overflow-y: auto;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      pointer-events: auto;
+      align-self: stretch;
+    }
+
+    .console-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.2);
+      padding-bottom: 7px;
+    }
+
+    .console-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+
+    .mobile-close-btn {
+      display: none;
+    }
+
+    .section-box {
+      background: rgba(15, 27, 48, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.18);
+      border-radius: 7px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .section-box.algebra-box {
+      border-color: rgba(52, 211, 153, 0.35);
+      background: rgba(6, 38, 44, 0.55);
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .algebra-badge {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--emerald);
+      background: rgba(52, 211, 153, 0.14);
+      padding: 2px 6px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+
+    .algebra-prompt {
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.35;
+    }
+
+    .algebra-opt-btn {
+      text-align: left;
+      padding: 7px 9px;
+      border-radius: 6px;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      background: rgba(9, 19, 36, 0.85);
+      color: #e2e8f0;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      line-height: 1.35;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .algebra-opt-btn:hover {
+      border-color: var(--emerald);
+      background: rgba(16, 45, 58, 0.9);
+    }
+
+    .algebra-opt-btn.correct {
+      border-color: var(--emerald);
+      background: rgba(6, 78, 59, 0.8);
+      color: #a7f3d0;
+    }
+
+    .algebra-opt-btn.wrong {
+      border-color: var(--rose);
+      background: rgba(136, 19, 55, 0.5);
+      color: #fecdd3;
+    }
+
+    .algebra-feedback {
+      font-size: 12px;
+      line-height: 1.35;
+      color: #a7f3d0;
+    }
+
+    .algebra-feedback.err {
+      color: #fda4af;
+    }
+
+    .choice-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pill-btn {
+      flex: 1 1 auto;
+      min-width: 62px;
+      min-height: 36px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(15, 23, 42, 0.85);
+      color: #cbd5e1;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.14s;
+      white-space: nowrap;
+    }
+
+    .pill-btn:hover {
+      border-color: var(--cyan);
+      color: #fff;
+    }
+
+    .pill-btn.selected {
+      background: rgba(34, 211, 238, 0.22);
+      border-color: var(--cyan);
+      color: #ecfeff;
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.25);
+    }
+
+    .submit-btn {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(52, 211, 153, 0.75);
+      background: linear-gradient(135deg, #059669, #0284c7);
+      color: #fff;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(2, 132, 199, 0.35);
+      transition: transform 0.1s, filter 0.15s;
+    }
+
+    .submit-btn:hover {
+      filter: brightness(1.12);
+    }
+
+    .submit-btn:active {
+      transform: scale(0.98);
+    }
+
+    .report-feedback {
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      line-height: 1.4;
+      background: rgba(136, 19, 55, 0.55);
+      border: 1px solid rgba(251, 113, 133, 0.6);
+      color: #ffe4e6;
+    }
+
+    .report-feedback.ok {
+      background: rgba(6, 78, 59, 0.7);
+      border-color: rgba(52, 211, 153, 0.7);
+      color: #d1fae5;
+    }
+
+    .hint-line {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    .mobile-inspect-fab {
+      display: none;
+      pointer-events: auto;
+      min-height: 44px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--cyan);
+      background: linear-gradient(135deg, #0284c7, #0f766e);
+      color: #fff;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Fullscreen Overlays (Title, Level Complete, Help, Mission Complete) */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at center, rgba(6, 14, 28, 0.55), rgba(4, 9, 19, 0.86));
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-card {
+      width: min(520px, 94vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: rgba(9, 20, 38, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      border-radius: 14px;
+      padding: 24px 26px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.7), 0 0 36px rgba(34, 211, 238, 0.14);
+      text-align: center;
+    }
+
+    .modal-eyebrow {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: var(--cyan);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .modal-title {
+      margin: 0 0 10px;
+      font-size: clamp(26px, 4.5vw, 38px);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #f8fafc;
+      text-shadow: 0 2px 14px rgba(34, 211, 238, 0.35);
+    }
+
+    .modal-desc {
+      margin: 0 0 16px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: #cbd5e1;
+    }
+
+    .key-legend {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      text-align: left;
+      margin-bottom: 18px;
+    }
+
+    .legend-item {
+      background: rgba(15, 29, 53, 0.75);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      line-height: 1.35;
+      color: #cbd5e1;
+    }
+
+    .legend-item strong {
+      display: block;
+      color: var(--cyan);
+      font-family: 'Space Mono', monospace;
+      font-size: 11.5px;
+      margin-bottom: 2px;
+    }
+
+    .primary-cta {
+      min-width: 220px;
+      min-height: 48px;
+      padding: 12px 26px;
+      border-radius: 10px;
+      border: 1px solid #38bdf8;
+      background: linear-gradient(135deg, #0891b2, #2563eb);
+      color: #fff;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 24px rgba(8, 145, 178, 0.45);
+      transition: transform 0.12s, filter 0.15s;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.14);
+    }
+
+    .primary-cta:active {
+      transform: scale(0.97);
+    }
+
+    .score-summary-row {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      margin: 14px 0 18px;
+      flex-wrap: wrap;
+    }
+
+    .summary-chip {
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: rgba(15, 29, 53, 0.85);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      color: var(--emerald);
+      font-weight: 700;
+    }
+
+    /* Responsive adjustments for editor-pane & mobile viewports */
+    @media (max-width: 860px) {
+      .top-bar {
+        padding-left: 44px; /* clear top-left host Play menu on mobile */
+      }
+
+      .formula-plate {
+        padding: 5px 10px;
+        gap: 6px;
+      }
+
+      .formula-text {
+        font-size: 12.5px;
+      }
+
+      .formula-note {
+        display: none;
+      }
+
+      .inspect-console {
+        position: fixed;
+        top: 58px;
+        right: 10px;
+        bottom: 10px;
+        width: min(330px, calc(100vw - 20px));
+        max-height: none;
+        z-index: 25;
+        transform: translateX(115%);
+        transition: transform 0.22s ease;
+      }
+
+      .inspect-console.mobile-open {
+        transform: translateX(0);
+      }
+
+      .mobile-close-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 34px;
+        min-height: 34px;
+        border-radius: 6px;
+        border: 1px solid var(--border-subtle);
+        background: rgba(15, 23, 42, 0.9);
+        color: #e2e8f0;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .mobile-inspect-fab {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .telemetry-dock {
+        max-width: 320px;
+      }
+
+      .drone-vals {
+        font-size: 11px;
+      }
+    }
+
+    @media (max-height: 440px) {
+      .sector-title { display: none; }
+      .telemetry-grid { gap: 5px; }
+      .drone-card { padding: 5px 8px; }
+      .controls-strip { padding: 5px 8px; }
+      .ctrl-btn { min-height: 34px; padding: 4px 8px; font-size: 11px; }
+      .modal-card { padding: 14px 18px; }
+      .key-legend { margin-bottom: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Limit Bridge Inspector Graph"></canvas>
+
+  <!-- Live Gameplay HUD -->
+  <div id="hud-layer" class="hidden">
+    <div class="top-bar">
+      <div class="top-left-group">
+        <div class="plate sector-badge">
+          <span class="sector-code" id="hud-sector">SECTOR 01/06</span>
+          <span class="sector-title" id="hud-title">Pier Gap Span</span>
+        </div>
+        <div class="plate formula-plate">
+          <span class="formula-text" id="hud-formula">f(x) = (x² − 9) / (x − 3)</span>
+          <span class="formula-note" id="hud-at-c">At x = 3: 0/0</span>
+        </div>
+      </div>
+      <div class="top-right-group">
+        <div class="plate stat-pill">
+          <span>SCORE</span>
+          <span id="hud-score">0</span>
+        </div>
+        <button class="icon-btn" id="btn-mute" type="button" title="Toggle Audio">SFX ON</button>
+        <button class="icon-btn" id="btn-help" type="button" title="How to Play">?</button>
+      </div>
+    </div>
+
+    <div class="hud-main">
+      <!-- Bottom-Left Telemetry & Approach Controls -->
+      <div class="telemetry-dock">
+        <div class="alarm-banner hidden" id="alarm-banner">
+          <span id="alarm-text">ASYMPTOTE ENERGY SURGE!</span>
+          <button class="surge-btn" id="btn-surge" type="button">RECIPROCAL SURGE</button>
+        </div>
+
+        <div class="telemetry-grid">
+          <div class="drone-card left-card">
+            <div class="drone-label">LEFT DRONE (x → c⁻)</div>
+            <div class="drone-vals" id="readout-left">x = 2.0000<br>f(x) = 5.0000</div>
+          </div>
+          <div class="drone-card right-card">
+            <div class="drone-label">RIGHT DRONE (x → c⁺)</div>
+            <div class="drone-vals" id="readout-right">x = 4.0000<br>f(x) = 7.0000</div>
+          </div>
+        </div>
+
+        <div class="plate controls-strip">
+          <button class="ctrl-btn primary-approach" id="btn-approach-in" type="button">APPROACH IN</button>
+          <button class="ctrl-btn" id="btn-approach-out" type="button">BACK OUT</button>
+          <button class="ctrl-btn" id="btn-zoom-in" type="button">ZOOM +</button>
+          <button class="ctrl-btn" id="btn-zoom-out" type="button">ZOOM −</button>
+          <button class="ctrl-btn" id="btn-reset-view" type="button">RESET</button>
+          <div class="delta-readout">
+            <div>δ = <strong id="hud-delta">1.000</strong></div>
+            <div>LENS <strong id="hud-zoom">1.0×</strong></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile Drawer Trigger -->
+      <button class="mobile-inspect-fab" id="btn-open-console" type="button">INSPECT REPORT</button>
+
+      <!-- Right-Side Inspection Report Console -->
+      <aside class="plate inspect-console" id="inspect-console">
+        <div class="console-header">
+          <span class="console-title">Inspection Report</span>
+          <button class="mobile-close-btn" id="btn-close-console" type="button">✕</button>
+        </div>
+
+        <!-- Optional 0/0 Algebra Lab -->
+        <div class="section-box algebra-box hidden" id="algebra-section">
+          <div class="section-title">
+            <span>0/0 Algebra Lab</span>
+            <span class="algebra-badge" id="algebra-badge">0/0 FORM</span>
+          </div>
+          <div class="algebra-prompt" id="algebra-prompt"></div>
+          <div id="algebra-options" style="display:flex;flex-direction:column;gap:5px;"></div>
+          <div class="algebra-feedback hidden" id="algebra-feedback"></div>
+        </div>
+
+        <!-- Question 1: Two-Sided Limit -->
+        <div class="section-box">
+          <div class="section-title">
+            <span>1. Two-Sided Limit lim(x→c)</span>
+          </div>
+          <div class="choice-group" id="limit-choices"></div>
+        </div>
+
+        <!-- Question 2: Discontinuity Type -->
+        <div class="section-box">
+          <div class="section-title">
+            <span>2. Bridge Classification</span>
+          </div>
+          <div class="choice-group" id="type-choices">
+            <button class="pill-btn" data-type="continuous" type="button">Continuous</button>
+            <button class="pill-btn" data-type="removable" type="button">Removable</button>
+            <button class="pill-btn" data-type="jump" type="button">Jump</button>
+            <button class="pill-btn" data-type="infinite" type="button">Infinite</button>
+            <button class="pill-btn" data-type="oscillating" type="button">Oscillating</button>
+          </div>
+        </div>
+
+        <!-- Question 3: Continuous at c? -->
+        <div class="section-box">
+          <div class="section-title">
+            <span>3. Continuous at x = c?</span>
+          </div>
+          <div class="choice-group" id="cont-choices">
+            <button class="pill-btn" data-cont="yes" type="button">Yes (f(c) = L)</button>
+            <button class="pill-btn" data-cont="no" type="button">No</button>
+          </div>
+        </div>
+
+        <button class="submit-btn" id="btn-submit-report" type="button">SUBMIT INSPECTION</button>
+        <div class="report-feedback hidden" id="report-feedback"></div>
+        <div class="hint-line" id="hud-hint"></div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Title Overlay (over live animated blueprint graph) -->
+  <div class="overlay-backdrop" id="title-overlay">
+    <div class="modal-card">
+      <div class="modal-eyebrow">CALCULUS MICRO-ENGINEERING UNIT</div>
+      <h1 class="modal-title">LIMIT BRIDGE INSPECTOR</h1>
+      <p class="modal-desc">
+        Pilot twin cyan (<span style="color:#22d3ee">x → c⁻</span>) and amber (<span style="color:#f59e0b">x → c⁺</span>) sensor drones toward bridge discontinuities. Zoom infinitely into the ε-δ neighborhood, resolve 0/0 algebra forms, stabilize vertical asymptotes, and certify each span.
+      </p>
+      <div class="key-legend" id="title-controls-legend">
+        <div class="legend-item">
+          <strong>APPROACH DRONES</strong>
+          Hold D / → (or Approach In) to converge toward x = c
+        </div>
+        <div class="legend-item">
+          <strong>INFINITE ZOOM LENS</strong>
+          W / S, +/-, or Mouse Wheel to inspect ε-δ detail
+        </div>
+        <div class="legend-item">
+          <strong>0/0 ALGEBRA LAB</strong>
+          Factor or rationalize 0/0 forms to lock exact height L
+        </div>
+        <div class="legend-item">
+          <strong>RECIPROCAL SURGE</strong>
+          Press Space (or Surge button) to clamp asymptote alarms
+        </div>
+      </div>
+      <button class="primary-cta" id="btn-start-game" type="button">START INSPECTION</button>
+    </div>
+  </div>
+
+  <!-- Sector Certified Overlay -->
+  <div class="overlay-backdrop hidden" id="level-complete-overlay">
+    <div class="modal-card">
+      <div class="modal-eyebrow" id="complete-eyebrow">SECTOR CERTIFIED</div>
+      <h2 class="modal-title" id="complete-title">SPAN VERIFIED</h2>
+      <p class="modal-desc" id="complete-summary"></p>
+      <div class="score-summary-row">
+        <div class="summary-chip" id="complete-points">+250 PTS</div>
+        <div class="summary-chip" id="complete-total">TOTAL: 250</div>
+      </div>
+      <button class="primary-cta" id="btn-next-level" type="button">NEXT SECTOR</button>
+    </div>
+  </div>
+
+  <!-- All Sectors Complete / Game Over Overlay -->
+  <div class="overlay-backdrop hidden" id="gameover-overlay">
+    <div class="modal-card">
+      <div class="modal-eyebrow">ALL 6 SECTORS CERTIFIED</div>
+      <h2 class="modal-title">CHIEF LIMIT INSPECTOR</h2>
+      <p class="modal-desc">
+        Every micro-bridge discontinuity — removable holes, mismatched bolts, jump faults, radical 0/0 trusses, vertical asymptotes, and oscillating gales — has been diagnosed with precision.
+      </p>
+      <div class="score-summary-row">
+        <div class="summary-chip" id="final-score-chip">FINAL SCORE: 0</div>
+        <div class="summary-chip" id="final-rank-chip">RANK: S-CLASS</div>
+      </div>
+      <button class="primary-cta" id="btn-play-again" type="button">INSPECT AGAIN</button>
+    </div>
+  </div>
+
+  <!-- Help Modal -->
+  <div class="overlay-backdrop hidden" id="help-overlay">
+    <div class="modal-card">
+      <div class="modal-eyebrow">FIELD MANUAL</div>
+      <h2 class="modal-title" style="font-size:26px;">HOW TO INSPECT</h2>
+      <p class="modal-desc" style="text-align:left;">
+        1. <strong>Drive Twin Drones</strong> toward <code>x = c</code> using <strong>D / →</strong> (in) and <strong>A / ←</strong> (out), or hold the on-screen buttons.<br><br>
+        2. <strong>Zoom Dynamically</strong> with <strong>W / S</strong>, <strong>Mouse Wheel</strong>, or <strong>ZOOM +/-</strong> to inspect arbitrarily close heights.<br><br>
+        3. <strong>Two-Sided Limit Exists</strong> only if both left (cyan) and right (amber) drones approach the <em>same finite number L</em>.<br><br>
+        4. <strong>Continuous at c</strong> requires three things: <code>lim f(x) = L</code> exists, <code>f(c)</code> is defined, AND <code>f(c) = L</code>.
+      </p>
+      <button class="primary-cta" id="btn-close-help" type="button">RESUME</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

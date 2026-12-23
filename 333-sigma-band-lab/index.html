@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Sigma Band Lab</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="lab-canvas" aria-label="Sigma Band Lab Gaussian Analyzer"></canvas>
+
+    <!-- Persistent HUD Overlay (hidden on title, shown when playing) -->
+    <div id="hud-layer" class="overlay hidden">
+      <!-- Top Bar -->
+      <header id="top-bar">
+        <div class="brand-cluster">
+          <div class="brand-dot" id="status-dot"></div>
+          <span class="brand-title">SIGMA BAND LAB</span>
+          <span class="status-pill online" id="machine-status">ONLINE</span>
+        </div>
+
+        <nav class="mode-tabs" aria-label="Lab Modes">
+          <button class="mode-tab active" data-mode="calibration" id="tab-calibration">Calibration</button>
+          <button class="mode-tab" data-mode="zscore" id="tab-zscore">Z-Score</button>
+          <button class="mode-tab" data-mode="liveline" id="tab-liveline">Live Line</button>
+        </nav>
+
+        <div class="stats-cluster">
+          <div class="stat-chip">
+            <span class="stat-label">SCORE</span>
+            <span class="stat-value" id="hud-score">0</span>
+          </div>
+          <div class="stat-chip">
+            <span class="stat-label">STREAK</span>
+            <span class="stat-value" id="hud-streak">0</span>
+          </div>
+          <div class="stat-chip" id="integrity-chip">
+            <span class="stat-label">SAFETY</span>
+            <span class="integrity-pips" id="hud-integrity">
+              <span class="pip active"></span>
+              <span class="pip active"></span>
+              <span class="pip active"></span>
+            </span>
+          </div>
+          <button class="icon-btn" id="btn-mute" title="Toggle Audio (M)" aria-label="Toggle Audio">
+            <span id="mute-icon">AUDIO ON</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Mission / Prompt Card (top-center below header) -->
+      <section id="mission-bar" aria-live="polite">
+        <div class="mission-badge" id="mission-badge">CALIBRATION</div>
+        <div class="mission-text" id="mission-prompt">Align the Gaussian curve to match the machine tolerance specification.</div>
+        <div class="mission-formula" id="mission-formula">68% / 95% / 99.7%</div>
+      </section>
+
+      <!-- Feedback Toast (concise explanation of why right/wrong) -->
+      <div id="feedback-bar" class="feedback-bar hidden" role="status" aria-live="polite">
+        <span class="feedback-icon" id="feedback-icon">✓</span>
+        <span class="feedback-msg" id="feedback-msg"></span>
+      </div>
+
+      <!-- Bottom Control Console -->
+      <footer id="control-deck">
+        <!-- Sliders + Sigma Band Toggles (Calibration & Live Line / Shutdown) -->
+        <div id="controls-calibration" class="control-group">
+          <div class="sliders-row">
+            <div class="slider-box">
+              <div class="slider-head">
+                <label for="slider-mu">Mean (μ)</label>
+                <span class="mono-readout" id="val-mu">50.0 mm</span>
+              </div>
+              <input type="range" id="slider-mu" min="40" max="60" step="0.5" value="50">
+            </div>
+
+            <div class="slider-box">
+              <div class="slider-head">
+                <label for="slider-sigma">Std Dev (σ)</label>
+                <span class="mono-readout" id="val-sigma">2.0 mm</span>
+              </div>
+              <input type="range" id="slider-sigma" min="0.5" max="4.0" step="0.25" value="2.0">
+            </div>
+          </div>
+
+          <div class="actions-row">
+            <div class="band-toggles" role="group" aria-label="Sigma Probability Bands">
+              <button class="band-btn active" data-band="1" id="band-1">±1σ <span>68%</span></button>
+              <button class="band-btn" data-band="2" id="band-2">±2σ <span>95%</span></button>
+              <button class="band-btn" data-band="3" id="band-3">±3σ <span>99.7%</span></button>
+              <button class="band-btn" data-band="0" id="band-all">ALL</button>
+            </div>
+            <button class="primary-btn" id="btn-submit-calibration">LOCK CALIBRATION</button>
+          </div>
+        </div>
+
+        <!-- Z-Score Comparison Controls -->
+        <div id="controls-zscore" class="control-group hidden">
+          <div class="zscore-cards" id="zscore-cards">
+            <div class="machine-card card-a" id="card-machine-a">
+              <div class="card-head">
+                <span class="machine-tag tag-a">MACHINE A</span>
+                <span class="machine-name" id="za-name">Micro-Lathe</span>
+              </div>
+              <div class="card-stats">
+                <span>μ = <strong id="za-mu">50.0</strong></span>
+                <span>σ = <strong id="za-sigma">2.0</strong></span>
+                <span>x = <strong id="za-x">53.0</strong> mm</span>
+              </div>
+            </div>
+
+            <div class="formula-pill">
+              <span class="formula-eq">z = (x − μ) / σ</span>
+            </div>
+
+            <div class="machine-card card-b" id="card-machine-b">
+              <div class="card-head">
+                <span class="machine-tag tag-b">MACHINE B</span>
+                <span class="machine-name" id="zb-name">CNC Mill</span>
+              </div>
+              <div class="card-stats">
+                <span>μ = <strong id="zb-mu">80.0</strong></span>
+                <span>σ = <strong id="zb-sigma">4.0</strong></span>
+                <span>x = <strong id="zb-x">84.0</strong> mm</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="zscore-choices" id="zscore-choices"></div>
+        </div>
+
+        <!-- Live Production Line Controls -->
+        <div id="controls-liveline" class="control-group hidden">
+          <div class="live-telemetry">
+            <div class="tele-item">
+              <span class="tele-label">BATCH SPEC</span>
+              <span class="tele-val" id="live-spec">μ=50.0 σ=1.5</span>
+            </div>
+            <div class="tele-item">
+              <span class="tele-label">MEASURED x</span>
+              <span class="tele-val accent" id="live-x">50.00 mm</span>
+            </div>
+            <div class="tele-item">
+              <span class="tele-label">Z-SCORE</span>
+              <span class="tele-val" id="live-z">z = 0.00</span>
+            </div>
+            <div class="tele-item">
+              <span class="tele-label">BATCH PASSED</span>
+              <span class="tele-val" id="live-count">0</span>
+            </div>
+          </div>
+
+          <div class="live-buttons">
+            <button class="action-btn btn-pass" id="btn-live-pass">
+              <span class="btn-title">PASS</span>
+              <span class="btn-sub">|z| ≤ 2σ (95%)</span>
+            </button>
+            <button class="action-btn btn-warn" id="btn-live-warn">
+              <span class="btn-title">FLAG ±2σ</span>
+              <span class="btn-sub">2σ &lt; |z| ≤ 3σ</span>
+            </button>
+            <button class="action-btn btn-crit" id="btn-live-crit">
+              <span class="btn-title">CRITICAL ±3σ</span>
+              <span class="btn-sub">|z| &gt; 3σ</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Emergency Machine Shutdown Recalibration Deck -->
+        <div id="controls-shutdown" class="control-group shutdown-deck hidden">
+          <div class="shutdown-banner">
+            <span class="shutdown-alert">MACHINE SHUTDOWN — SAFETY LIMIT EXCEEDED</span>
+            <span class="shutdown-hint" id="shutdown-target-text">Recalibrate μ and σ to target spec to reboot the production line.</span>
+          </div>
+          <div class="sliders-row">
+            <div class="slider-box">
+              <div class="slider-head">
+                <label for="shutdown-mu">Recalibrate μ</label>
+                <span class="mono-readout" id="val-shutdown-mu">50.0 mm</span>
+              </div>
+              <input type="range" id="shutdown-mu" min="40" max="60" step="0.5" value="50">
+            </div>
+            <div class="slider-box">
+              <div class="slider-head">
+                <label for="shutdown-sigma">Recalibrate σ</label>
+                <span class="mono-readout" id="val-shutdown-sigma">2.0 mm</span>
+              </div>
+              <input type="range" id="shutdown-sigma" min="0.5" max="4.0" step="0.25" value="2.0">
+            </div>
+            <button class="primary-btn danger-btn" id="btn-reboot-line">REBOOT LINE</button>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <!-- Title Screen Overlay (over live animated Gaussian lab canvas) -->
+    <div id="title-screen" class="overlay title-overlay">
+      <div class="title-panel">
+        <div class="title-kicker">ALGEBRA 2 PRECISION METROLOGY</div>
+        <h1 class="game-title">SIGMA BAND LAB</h1>
+        <p class="game-subtitle">
+          Tune glowing Gaussian bell curves, apply the 68–95–99.7 Empirical Rule, standardize Z-scores across machines, and guard the live production line.
+        </p>
+
+        <div class="mode-grid">
+          <button class="mode-card selected" data-start-mode="calibration">
+            <span class="mode-card-tag">MODE 01</span>
+            <span class="mode-card-title">Calibration</span>
+            <span class="mode-card-desc">Fit μ &amp; σ curves and shade 68% / 95% / 99.7% bands</span>
+          </button>
+          <button class="mode-card" data-start-mode="zscore">
+            <span class="mode-card-tag">MODE 02</span>
+            <span class="mode-card-title">Z-Score Compare</span>
+            <span class="mode-card-desc">Standardize parts across different machines using z = (x − μ) / σ</span>
+          </button>
+          <button class="mode-card" data-start-mode="liveline">
+            <span class="mode-card-tag">MODE 03</span>
+            <span class="mode-card-title">Live Line</span>
+            <span class="mode-card-desc">Flag ±2σ warnings &amp; ±3σ criticals before shutdown</span>
+          </button>
+        </div>
+
+        <div class="title-cta-row">
+          <button class="start-btn" id="btn-start-lab">START LAB</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

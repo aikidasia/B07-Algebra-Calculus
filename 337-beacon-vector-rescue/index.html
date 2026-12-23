@@ -1,0 +1,1074 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Beacon Vector Rescue</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #04110e;
+      --panel-bg: rgba(5, 22, 18, 0.92);
+      --panel-border: rgba(45, 212, 152, 0.38);
+      --panel-border-bright: rgba(52, 245, 178, 0.72);
+      --emerald: #34f5b2;
+      --emerald-dim: #1c8f68;
+      --cyan: #38e8ff;
+      --amber: #ffb830;
+      --danger: #ff4d5a;
+      --text-main: #e2fff5;
+      --text-muted: #88bda9;
+      --font-ui: 'Chakra Petch', sans-serif;
+      --font-mono: 'Space Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Overlay Root */
+    #ui-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top Telemetry Bar */
+    #hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: nowrap;
+      width: 100%;
+      padding-left: 44px; /* clear host Play menu corner */
+    }
+
+    .hud-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 6px;
+      padding: 6px 11px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55), inset 0 0 12px rgba(52, 245, 178, 0.06);
+      backdrop-filter: blur(6px);
+    }
+
+    .stat-block {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .stat-value {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--emerald);
+      text-shadow: 0 0 8px rgba(52, 245, 178, 0.35);
+    }
+
+    .stat-value.amber { color: var(--amber); text-shadow: 0 0 8px rgba(255, 184, 48, 0.35); }
+    .stat-value.cyan { color: var(--cyan); text-shadow: 0 0 8px rgba(56, 232, 255, 0.35); }
+    .stat-value.danger { color: var(--danger); text-shadow: 0 0 8px rgba(255, 77, 90, 0.45); }
+
+    .divider-v {
+      width: 1px;
+      height: 24px;
+      background: var(--panel-border);
+    }
+
+    /* Fuel Bar */
+    .fuel-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 130px;
+    }
+
+    .fuel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .fuel-pct {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 12px;
+      color: var(--emerald);
+    }
+
+    .fuel-track {
+      width: 100%;
+      height: 10px;
+      background: rgba(0, 0, 0, 0.65);
+      border: 1px solid rgba(52, 245, 178, 0.35);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .fuel-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #10b981, #34f5b2);
+      transition: width 0.35s ease, background 0.35s ease;
+    }
+
+    .fuel-fill.warn { background: linear-gradient(90deg, #d97706, #ffb830); }
+    .fuel-fill.crit { background: linear-gradient(90deg, #dc2626, #ff4d5a); }
+
+    /* Flight Level Pills */
+    .fl-group {
+      display: flex;
+      gap: 4px;
+    }
+
+    .fl-btn {
+      background: rgba(8, 32, 26, 0.85);
+      border: 1px solid var(--panel-border);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 7px;
+      border-radius: 4px;
+      cursor: pointer;
+      min-height: 28px;
+      transition: all 0.15s ease;
+    }
+
+    .fl-btn.active {
+      background: rgba(52, 245, 178, 0.22);
+      border-color: var(--emerald);
+      color: var(--text-main);
+      box-shadow: 0 0 8px rgba(52, 245, 178, 0.3);
+    }
+
+    .icon-btn {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      min-width: 36px;
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      border-color: var(--emerald);
+      background: rgba(16, 56, 44, 0.92);
+      outline: none;
+    }
+
+    /* Main Workspace Area */
+    #hud-workspace {
+      flex: 1;
+      display: flex;
+      justify-content: flex-end;
+      align-items: flex-start;
+      position: relative;
+      margin-top: 8px;
+      min-height: 0;
+    }
+
+    /* Guidance Banner (Top-Left of Radar) */
+    #guide-banner {
+      position: absolute;
+      left: 0;
+      top: 0;
+      max-width: 340px;
+      background: rgba(6, 26, 21, 0.94);
+      border: 1px solid var(--amber);
+      border-left: 4px solid var(--amber);
+      border-radius: 6px;
+      padding: 9px 12px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    #guide-banner .guide-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+
+    #guide-banner .guide-title {
+      font-weight: 700;
+      color: var(--amber);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    #guide-banner .guide-close {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+
+    /* Feedback Toast (Bottom-Left of Radar) */
+    #feedback-toast {
+      position: absolute;
+      left: 0;
+      bottom: 4px;
+      max-width: 440px;
+      background: rgba(5, 24, 19, 0.95);
+      border: 1px solid var(--emerald);
+      border-radius: 6px;
+      padding: 10px 14px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.7);
+      font-size: 13px;
+      line-height: 1.35;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    #feedback-toast.error {
+      border-color: var(--danger);
+      background: rgba(34, 10, 14, 0.95);
+    }
+
+    #feedback-toast.warn {
+      border-color: var(--amber);
+      background: rgba(32, 22, 6, 0.95);
+    }
+
+    #feedback-toast .toast-title {
+      font-weight: 700;
+      font-size: 14px;
+      margin-bottom: 2px;
+      letter-spacing: 0.04em;
+    }
+
+    /* Tactical Solver Panel (Docked Right) */
+    #solver-panel {
+      width: 318px;
+      max-height: 100%;
+      overflow-y: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65), inset 0 0 18px rgba(52, 245, 178, 0.05);
+      backdrop-filter: blur(8px);
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(52, 245, 178, 0.22);
+      padding-bottom: 6px;
+    }
+
+    .mission-tag {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .case-badge {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: rgba(52, 245, 178, 0.16);
+      border: 1px solid var(--emerald);
+      color: var(--emerald);
+    }
+
+    .case-badge.ssa {
+      background: rgba(255, 184, 48, 0.18);
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+
+    .knowns-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .known-chip {
+      background: rgba(3, 15, 12, 0.85);
+      border: 1px solid rgba(52, 245, 178, 0.24);
+      border-radius: 5px;
+      padding: 5px 6px;
+      text-align: center;
+    }
+
+    .known-chip .k-lbl {
+      font-size: 10px;
+      color: var(--text-muted);
+      display: block;
+    }
+
+    .known-chip .k-val {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .target-prompt {
+      background: rgba(56, 232, 255, 0.1);
+      border: 1px solid rgba(56, 232, 255, 0.35);
+      border-radius: 5px;
+      padding: 6px 9px;
+      font-size: 13px;
+      color: #d6fbff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .target-prompt strong {
+      color: var(--cyan);
+      font-family: var(--font-mono);
+      font-size: 14px;
+    }
+
+    .step-section {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .step-label {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .choice-btn {
+      background: rgba(6, 26, 21, 0.9);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+      min-height: 40px;
+      transition: all 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.15;
+    }
+
+    .choice-btn .sub {
+      font-size: 10px;
+      font-weight: 400;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    .choice-btn.selected {
+      background: rgba(52, 245, 178, 0.22);
+      border-color: var(--emerald);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(52, 245, 178, 0.28);
+    }
+
+    .choice-btn.selected .sub {
+      color: var(--emerald);
+    }
+
+    .choice-btn.selected-amber {
+      background: rgba(255, 184, 48, 0.22);
+      border-color: var(--amber);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(255, 184, 48, 0.28);
+    }
+
+    .choice-btn.selected-amber .sub {
+      color: var(--amber);
+    }
+
+    /* Numeric Input + Steppers */
+    .input-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .step-btn {
+      background: rgba(8, 34, 27, 0.95);
+      border: 1px solid var(--panel-border);
+      color: var(--emerald);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      min-width: 38px;
+      min-height: 38px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .step-btn:active {
+      background: rgba(52, 245, 178, 0.25);
+    }
+
+    #answer-input {
+      flex: 1;
+      min-width: 0;
+      background: rgba(2, 11, 9, 0.95);
+      border: 1px solid var(--panel-border-bright);
+      color: var(--emerald);
+      font-family: var(--font-mono);
+      font-size: 17px;
+      font-weight: 700;
+      text-align: center;
+      padding: 6px 8px;
+      border-radius: 5px;
+      min-height: 38px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    #answer-input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 10px rgba(56, 232, 255, 0.35);
+    }
+
+    .unit-tag {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--text-muted);
+      min-width: 24px;
+      text-align: center;
+    }
+
+    /* Trig Helper Drawer */
+    .helper-toggle {
+      background: transparent;
+      border: none;
+      color: var(--cyan);
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 2px 4px;
+      text-decoration: underline;
+    }
+
+    #trig-helper {
+      background: rgba(2, 13, 10, 0.92);
+      border: 1px solid rgba(56, 232, 255, 0.3);
+      border-radius: 5px;
+      padding: 7px 9px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #c2f5ff;
+      line-height: 1.45;
+    }
+
+    .helper-calc-row {
+      display: flex;
+      gap: 4px;
+      margin-top: 5px;
+      flex-wrap: wrap;
+    }
+
+    .calc-chip {
+      background: rgba(56, 232, 255, 0.14);
+      border: 1px solid rgba(56, 232, 255, 0.38);
+      color: var(--cyan);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 6px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .calc-chip:hover {
+      background: rgba(56, 232, 255, 0.28);
+    }
+
+    /* Primary Dispatch CTA */
+    #btn-dispatch {
+      width: 100%;
+      background: linear-gradient(180deg, #22d394 0%, #109b69 100%);
+      border: 1px solid #6effc8;
+      color: #02160f;
+      font-family: var(--font-ui);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 11px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      min-height: 44px;
+      box-shadow: 0 0 18px rgba(52, 245, 178, 0.35);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    #btn-dispatch:hover { filter: brightness(1.08); }
+    #btn-dispatch:active { transform: scale(0.98); }
+    #btn-dispatch:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+
+    /* Fullscreen Modal Overlays (Title, Help, Game Over) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 14, 11, 0.46);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+    }
+
+    .modal-card {
+      width: min(520px, 94vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: rgba(5, 22, 18, 0.96);
+      border: 1px solid var(--emerald);
+      border-radius: 10px;
+      padding: 22px 24px;
+      box-shadow: 0 12px 42px rgba(0, 0, 0, 0.8), 0 0 28px rgba(52, 245, 178, 0.18);
+      text-align: center;
+    }
+
+    .modal-kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      color: var(--cyan);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .modal-title {
+      font-size: clamp(26px, 4.5vw, 38px);
+      font-weight: 700;
+      margin: 0 0 8px 0;
+      color: var(--emerald);
+      letter-spacing: 0.04em;
+      text-shadow: 0 0 18px rgba(52, 245, 178, 0.4);
+    }
+
+    .modal-desc {
+      font-size: 14px;
+      color: var(--text-main);
+      line-height: 1.45;
+      margin: 0 0 14px 0;
+    }
+
+    .brief-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 12px 0 18px 0;
+      text-align: left;
+    }
+
+    .brief-item {
+      background: rgba(2, 14, 11, 0.85);
+      border: 1px solid rgba(52, 245, 178, 0.25);
+      border-radius: 6px;
+      padding: 9px 10px;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .brief-item strong {
+      display: block;
+      color: var(--amber);
+      font-size: 12px;
+      margin-bottom: 3px;
+    }
+
+    .primary-cta {
+      background: linear-gradient(180deg, #34f5b2 0%, #14a872 100%);
+      border: 1px solid #96ffda;
+      color: #021710;
+      font-family: var(--font-ui);
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 12px 28px;
+      border-radius: 7px;
+      cursor: pointer;
+      min-height: 46px;
+      min-width: 200px;
+      box-shadow: 0 0 22px rgba(52, 245, 178, 0.45);
+    }
+
+    .primary-cta:hover { filter: brightness(1.08); }
+
+    .gameover-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 14px 0 18px 0;
+    }
+
+    .go-stat {
+      background: rgba(2, 14, 11, 0.9);
+      border: 1px solid var(--panel-border);
+      border-radius: 6px;
+      padding: 10px 6px;
+    }
+
+    .go-stat .v {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--emerald);
+    }
+
+    .go-stat .l {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    /* Compact Phone Landscape (844x390) & Narrow Editor Pane (~820px) */
+    @media (max-width: 900px) {
+      #solver-panel {
+        width: 274px;
+        padding: 8px 9px;
+        gap: 6px;
+      }
+      .hud-cluster {
+        padding: 4px 8px;
+        gap: 6px;
+      }
+      .fuel-wrap { min-width: 96px; }
+      .stat-value { font-size: 13px; }
+      #guide-banner { max-width: 250px; font-size: 12px; padding: 7px 9px; }
+    }
+
+    @media (max-height: 460px) {
+      #ui-overlay {
+        padding: 4px 8px;
+      }
+      #hud-top {
+        gap: 6px;
+        padding-left: 42px;
+      }
+      .hud-cluster {
+        padding: 3px 7px;
+      }
+      .icon-btn {
+        min-width: 30px;
+        min-height: 30px;
+        padding: 3px 7px;
+        font-size: 12px;
+      }
+      #hud-workspace {
+        margin-top: 4px;
+      }
+      #guide-banner {
+        max-width: 185px;
+        font-size: 10.5px;
+        line-height: 1.25;
+        padding: 5px 7px;
+      }
+      #guide-banner .guide-title {
+        font-size: 10px;
+      }
+      #solver-panel {
+        width: 296px;
+        padding: 5px 8px;
+        gap: 4px;
+      }
+      .panel-header {
+        padding-bottom: 3px;
+      }
+      .known-chip {
+        padding: 2px 4px;
+      }
+      .known-chip .k-lbl {
+        display: none;
+      }
+      .known-chip .k-val {
+        font-size: 12px;
+      }
+      .target-prompt {
+        padding: 3px 7px;
+        font-size: 11.5px;
+      }
+      .target-prompt strong {
+        font-size: 12px;
+      }
+      .step-section {
+        gap: 2px;
+      }
+      .step-label {
+        font-size: 10px;
+      }
+      .choice-btn {
+        min-height: 30px;
+        padding: 3px 5px;
+        font-size: 11.5px;
+      }
+      .choice-btn .sub {
+        font-size: 9px;
+      }
+      .step-btn, #answer-input {
+        min-height: 30px;
+        font-size: 14px;
+        padding: 2px 6px;
+      }
+      #btn-dispatch {
+        min-height: 34px;
+        padding: 5px 8px;
+        font-size: 12.5px;
+      }
+      .brief-grid {
+        grid-template-columns: repeat(3, 1fr);
+        margin: 8px 0 12px 0;
+      }
+      .modal-card {
+        padding: 14px 18px;
+      }
+      .modal-title { font-size: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-overlay">
+    <!-- Top Tactical HUD -->
+    <div id="hud-top" class="hidden">
+      <div class="hud-cluster interactive">
+        <div class="stat-block">
+          <span class="stat-label">Mission</span>
+          <span class="stat-value cyan" id="hud-mission">01</span>
+        </div>
+        <div class="divider-v"></div>
+        <div class="stat-block">
+          <span class="stat-label">Score</span>
+          <span class="stat-value" id="hud-score">0</span>
+        </div>
+        <div class="divider-v"></div>
+        <div class="fuel-wrap">
+          <div class="fuel-head">
+            <span>FUEL RESERVE</span>
+            <span class="fuel-pct" id="hud-fuel-pct">100%</span>
+          </div>
+          <div class="fuel-track">
+            <div class="fuel-fill" id="hud-fuel-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-cluster interactive">
+        <div class="stat-block">
+          <span class="stat-label">Crosswind</span>
+          <span class="stat-value amber" id="hud-wind">12kt 045°</span>
+        </div>
+        <div class="divider-v"></div>
+        <div class="stat-block">
+          <span class="stat-label">Flight Level</span>
+          <div class="fl-group" role="group" aria-label="Flight Level">
+            <button type="button" class="fl-btn" data-fl="low" title="Low Altitude: 0.85x fuel burn, slower">LOW</button>
+            <button type="button" class="fl-btn active" data-fl="mid" title="Mid Altitude: 1.0x fuel burn, balanced">MID</button>
+            <button type="button" class="fl-btn" data-fl="high" title="High Altitude: 1.35x fuel burn, faster">HIGH</button>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button type="button" class="icon-btn" id="btn-help" title="Tactical Reference">?</button>
+        <button type="button" class="icon-btn" id="btn-mute" title="Toggle Audio">SFX</button>
+      </div>
+    </div>
+
+    <!-- Main Radar Workspace + Docked Solver Panel -->
+    <div id="hud-workspace" class="hidden">
+      <div id="guide-banner" class="interactive hidden">
+        <div class="guide-head">
+          <span class="guide-title" id="guide-title">MISSION 1 BRIEFING</span>
+          <button type="button" class="guide-close" id="guide-close" aria-label="Dismiss guide">✕</button>
+        </div>
+        <div id="guide-text"></div>
+      </div>
+
+      <div id="feedback-toast" class="hidden">
+        <div class="toast-title" id="toast-title">RELAY LOCKED</div>
+        <div id="toast-body"></div>
+      </div>
+
+      <aside id="solver-panel" class="interactive">
+        <div class="panel-header">
+          <span class="mission-tag" id="sector-name">SECTOR ALPHA-01</span>
+          <span class="case-badge" id="case-badge">SAS</span>
+        </div>
+
+        <div class="knowns-grid" id="knowns-grid"></div>
+
+        <div class="target-prompt">
+          <span id="target-desc">Solve side a (Bravo→Beacon)</span>
+          <strong id="target-symbol">a = ?</strong>
+        </div>
+
+        <div class="step-section">
+          <div class="step-label">
+            <span>1. Select Radar Law</span>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="choice-btn" id="btn-law-cosines" data-law="cosines">
+              <span>Law of Cosines</span>
+              <span class="sub">SAS / SSS</span>
+            </button>
+            <button type="button" class="choice-btn" id="btn-law-sines" data-law="sines">
+              <span>Law of Sines</span>
+              <span class="sub">AAS / ASA / SSA</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="step-section">
+          <div class="step-label">
+            <span>2. Enter Solution (±0.5)</span>
+            <button type="button" class="helper-toggle" id="btn-toggle-helper">Trig Helper</button>
+          </div>
+          <div class="input-group">
+            <button type="button" class="step-btn" id="btn-step-minus">-1</button>
+            <input type="number" id="answer-input" step="0.1" inputmode="decimal" placeholder="0.0" aria-label="Computed value">
+            <span class="unit-tag" id="answer-unit">NM</span>
+            <button type="button" class="step-btn" id="btn-step-plus">+1</button>
+          </div>
+          <div id="trig-helper" class="hidden">
+            <div id="helper-formula"></div>
+            <div id="helper-substituted" style="color: #88bda9; margin-top: 2px;"></div>
+            <div class="helper-calc-row">
+              <button type="button" class="calc-chip" id="btn-calc-hint">Compute Step</button>
+              <span id="helper-result" style="color: var(--emerald); align-self: center;"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="step-section">
+          <div class="step-label">
+            <span>3. Search Dispatch</span>
+            <span id="ssa-check-hint" style="color: var(--amber); font-size: 10px;"></span>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="choice-btn selected" id="btn-disp-single" data-dispatch="1">
+              <span>Single Plane</span>
+              <span class="sub">1 Valid Site</span>
+            </button>
+            <button type="button" class="choice-btn" id="btn-disp-dual" data-dispatch="2">
+              <span>Dual Dispatch</span>
+              <span class="sub">2 SSA Sites</span>
+            </button>
+          </div>
+        </div>
+
+        <button type="button" id="btn-dispatch">DISPATCH SEARCH PLANE</button>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Title Overlay (Over Live Animated Radar) -->
+  <div id="title-modal" class="modal-backdrop interactive">
+    <div class="modal-card">
+      <div class="modal-kicker">AIR-TRAFFIC TRIANGULATION NETWORK</div>
+      <h1 class="modal-title">BEACON VECTOR RESCUE</h1>
+      <p class="modal-desc">
+        Chart non-right oblique radar triangles between <strong>Station Alpha</strong> and <strong>Station Bravo</strong> to locate missing distress beacons before search fuel runs dry.
+      </p>
+      <div class="brief-grid">
+        <div class="brief-item">
+          <strong>1. Pick the Law</strong>
+          Use Law of Cosines for SAS/SSS, or Law of Sines for AAS/ASA/SSA.
+        </div>
+        <div class="brief-item">
+          <strong>2. Compute Fix</strong>
+          Solve the missing distance (NM) or bearing angle (°) to within ±0.5.
+        </div>
+        <div class="brief-item">
+          <strong>3. Spot SSA Twins</strong>
+          When an SSA range arc hits two sites (h &lt; a &lt; c), toggle Dual Dispatch!
+        </div>
+      </div>
+      <button type="button" class="primary-cta" id="btn-start-game">LAUNCH RADAR</button>
+    </div>
+  </div>
+
+  <!-- Tactical Help Modal -->
+  <div id="help-modal" class="modal-backdrop interactive hidden">
+    <div class="modal-card">
+      <div class="modal-kicker">NAVIGATOR FIELD MANUAL</div>
+      <h2 class="modal-title" style="font-size: 24px;">OBLIQUE TRIANGLE REFERENCE</h2>
+      <div class="brief-grid" style="grid-template-columns: 1fr; gap: 8px; text-align: left;">
+        <div class="brief-item">
+          <strong>Law of Cosines (SAS &amp; SSS)</strong>
+          a² = b² + c² − 2bc·cos(A) &nbsp;|&nbsp; cos(A) = (b² + c² − a²) / (2bc)
+        </div>
+        <div class="brief-item">
+          <strong>Law of Sines (ASA, AAS &amp; SSA)</strong>
+          a / sin(A) = b / sin(B) = c / sin(C)
+        </div>
+        <div class="brief-item">
+          <strong>Ambiguous SSA Case (Dual Dispatch)</strong>
+          Given angle A, adjacent c, and opposite a: compute altitude h = c·sin(A).<br>
+          • If <strong>h &lt; a &lt; c</strong> → TWO valid triangles (C₁ acute &amp; C₂ = 180° − C₁ obtuse). Toggle <strong>Dual Dispatch</strong>!<br>
+          • If <strong>a ≥ c</strong> → ONE valid triangle. Send a <strong>Single Plane</strong>.
+        </div>
+        <div class="brief-item">
+          <strong>Crosswinds &amp; Flight Levels</strong>
+          LOW (0.85× fuel burn, slower) · MID (1.0× balanced) · HIGH (1.35× fuel burn, fast arrival against crosswinds).
+        </div>
+      </div>
+      <button type="button" class="primary-cta" id="btn-close-help" style="min-width: 150px;">RESUME</button>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div id="gameover-modal" class="modal-backdrop interactive hidden">
+    <div class="modal-card">
+      <div class="modal-kicker" style="color: var(--danger);">FUEL RESERVES DEPLETED</div>
+      <h2 class="modal-title" style="color: var(--amber);">RESCUE SHIFT ENDED</h2>
+      <p class="modal-desc" id="gameover-summary">Search aircraft returned to base on emergency reserve.</p>
+      <div class="gameover-stats">
+        <div class="go-stat">
+          <div class="v" id="go-score">0</div>
+          <div class="l">Score</div>
+        </div>
+        <div class="go-stat">
+          <div class="v" id="go-relays">0</div>
+          <div class="l">Relays</div>
+        </div>
+        <div class="go-stat">
+          <div class="v" id="go-best">0</div>
+          <div class="l">Best</div>
+        </div>
+      </div>
+      <button type="button" class="primary-cta" id="btn-restart-game">NEW SHIFT</button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

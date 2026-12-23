@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Vector Helm</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-navy: #071726;
+      --panel-bg: rgba(7, 23, 38, 0.88);
+      --panel-border: rgba(56, 189, 248, 0.32);
+      --text-main: #eef7ff;
+      --text-muted: #94b8d1;
+      --gold: #fbbf24;
+      --cyan: #22d3ee;
+      --violet: #a78bfa;
+      --emerald: #34d399;
+      --coral: #fb7185;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-navy);
+      color: var(--text-main);
+      font-family: 'SpaceMono', monospace;
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-root canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* HUD Overlay Layer */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: calc(12px + var(--safe-top)) calc(14px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(14px + var(--safe-left));
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .plate {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+      pointer-events: auto;
+    }
+
+    .mission-plate {
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      max-width: min(560px, 68vw);
+    }
+
+    .mission-badge {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #04131f;
+      background: var(--cyan);
+      padding: 4px 9px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .mission-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .mission-title {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 17px;
+      line-height: 1.15;
+      color: var(--text-main);
+    }
+
+    .mission-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.25;
+    }
+
+    .top-right-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    .score-plate {
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 13px;
+    }
+
+    .stat-pair {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      line-height: 1.15;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .stat-val {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 18px;
+      color: var(--gold);
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--panel-border);
+      background: var(--panel-bg);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(15, 42, 66, 0.94);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Bottom Control Bar */
+    .hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .telemetry-panel {
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 280px;
+      max-width: 520px;
+    }
+
+    .vec-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+      line-height: 1.2;
+    }
+
+    .vec-name {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .dot-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .vec-val {
+      font-family: 'SpaceMono', monospace;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .vec-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .dot-product-banner {
+      margin-top: 2px;
+      padding: 6px 10px;
+      border-radius: 7px;
+      background: rgba(15, 36, 56, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .dot-product-banner.perfect {
+      background: rgba(16, 85, 62, 0.88);
+      border-color: var(--emerald);
+      color: #d1fae5;
+    }
+
+    .controls-panel {
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stepper-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .axis-stepper {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(11, 30, 48, 0.9);
+      border: 1px solid rgba(148, 184, 209, 0.28);
+      border-radius: 8px;
+      padding: 3px 5px;
+    }
+
+    .axis-label {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 12px;
+      color: var(--gold);
+      padding: 0 3px;
+    }
+
+    .step-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      background: rgba(251, 191, 36, 0.14);
+      color: var(--text-main);
+      font-family: 'SpaceMono', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .step-btn:hover {
+      background: rgba(251, 191, 36, 0.28);
+    }
+
+    .step-btn:active {
+      transform: scale(0.94);
+    }
+
+    .axis-num {
+      min-width: 42px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .action-btn {
+      min-height: 44px;
+      padding: 10px 18px;
+      border-radius: 9px;
+      border: none;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 16px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: transform 0.1s ease, filter 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .action-btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn-launch {
+      background: linear-gradient(135deg, #10b981, #34d399);
+      color: #032219;
+      box-shadow: 0 4px 16px rgba(52, 211, 153, 0.36);
+    }
+
+    .btn-launch:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-launch.dock-mode {
+      background: linear-gradient(135deg, #f59e0b, #fbbf24);
+      color: #1f1402;
+      box-shadow: 0 4px 16px rgba(251, 191, 36, 0.4);
+    }
+
+    .btn-reset {
+      background: rgba(15, 39, 61, 0.92);
+      color: var(--text-main);
+      border: 1px solid rgba(148, 184, 209, 0.35);
+    }
+
+    .btn-reset:hover {
+      border-color: var(--coral);
+      color: #fecdd3;
+    }
+
+    /* Status Toast */
+    #status-toast {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgba(7, 23, 38, 0.92);
+      border: 1px solid var(--cyan);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 15px;
+      letter-spacing: 0.04em;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 20;
+      text-align: center;
+      max-width: 88vw;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+    }
+
+    #status-toast.visible {
+      opacity: 1;
+    }
+
+    /* Modal Overlays (Title, Level Clear, Victory) */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at center, rgba(5, 19, 34, 0.56) 0%, rgba(4, 14, 24, 0.84) 100%);
+      pointer-events: auto;
+    }
+
+    .overlay-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: min(520px, 94vw);
+      padding: 26px 28px;
+      border-radius: 16px;
+      background: rgba(7, 23, 38, 0.94);
+      border: 1.5px solid rgba(56, 189, 248, 0.45);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .title-kicker {
+      font-size: 12px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+
+    .game-title {
+      margin: 0;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: clamp(34px, 6vw, 52px);
+      line-height: 1.02;
+      letter-spacing: 0.04em;
+      color: var(--text-main);
+      text-shadow: 0 4px 20px rgba(34, 211, 238, 0.32);
+    }
+
+    .modal-desc {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text-muted);
+      max-width: 440px;
+    }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px 16px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(11, 31, 50, 0.82);
+      border: 1px solid rgba(148, 184, 209, 0.22);
+      font-size: 12px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-main);
+    }
+
+    .primary-cta {
+      min-width: 200px;
+      min-height: 48px;
+      padding: 12px 28px;
+      border-radius: 10px;
+      border: none;
+      background: linear-gradient(135deg, #22d3ee, #34d399);
+      color: #031b24;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 19px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(34, 211, 238, 0.35);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.08);
+    }
+
+    .primary-cta:active {
+      transform: scale(0.96);
+    }
+
+    .primary-cta:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+
+    .result-metrics {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .metric-box {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(11, 31, 50, 0.86);
+      border: 1px solid rgba(148, 184, 209, 0.24);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .metric-box .stat-val {
+      font-size: 20px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Compact responsive layout for editor pane & landscape phones */
+    @media (max-width: 900px), (max-height: 500px) {
+      #ui-layer {
+        padding: calc(8px + var(--safe-top)) calc(10px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(10px + var(--safe-left));
+      }
+      .mission-plate {
+        padding: 6px 10px;
+        gap: 8px;
+      }
+      .mission-title {
+        font-size: 15px;
+      }
+      .mission-sub {
+        font-size: 11px;
+      }
+      .telemetry-panel {
+        padding: 7px 10px;
+        min-width: 220px;
+        gap: 4px;
+      }
+      .vec-row {
+        font-size: 12px;
+        gap: 8px;
+      }
+      .vec-meta {
+        display: none;
+      }
+      .controls-panel {
+        padding: 7px 9px;
+        gap: 6px;
+      }
+      .step-btn {
+        width: 36px;
+        height: 36px;
+      }
+      .action-btn {
+        padding: 8px 14px;
+        font-size: 14px;
+      }
+      .modal-card {
+        padding: 18px 20px;
+        gap: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <div id="ui-layer" class="hidden">
+    <div class="hud-top">
+      <div class="plate mission-plate">
+        <span id="hud-level-badge" class="mission-badge">LVL 1 / 5</span>
+        <div class="mission-text">
+          <div id="hud-level-title" class="mission-title">River Crossing</div>
+          <div id="hud-level-objective" class="mission-sub">Drag gold vector H so R = H + C hits the buoy</div>
+        </div>
+      </div>
+
+      <div class="top-right-group">
+        <div class="plate score-plate">
+          <div class="stat-pair">
+            <span class="stat-label">Score</span>
+            <span id="hud-score" class="stat-val">0</span>
+          </div>
+          <div class="stat-pair">
+            <span class="stat-label">Hull</span>
+            <span id="hud-hull" class="stat-val" style="color: var(--emerald);">100%</span>
+          </div>
+        </div>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Sound">SFX ON</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="plate telemetry-panel">
+        <div id="telemetry-nav">
+          <div class="vec-row">
+            <span class="vec-name"><span class="dot-swatch" style="background: var(--gold);"></span>Heading H</span>
+            <span id="val-h" class="vec-val" style="color: var(--gold);">&lt;4.0, 2.0&gt;</span>
+            <span id="meta-h" class="vec-meta">|H|=4.5  27°</span>
+          </div>
+          <div class="vec-row">
+            <span class="vec-name"><span class="dot-swatch" style="background: var(--cyan);"></span>Current C</span>
+            <span id="val-c" class="vec-val" style="color: var(--cyan);">&lt;0.0, -2.0&gt;</span>
+            <span id="meta-c" class="vec-meta">|C|=2.0  -90°</span>
+          </div>
+          <div id="row-wind" class="vec-row hidden">
+            <span class="vec-name"><span class="dot-swatch" style="background: var(--violet);"></span>Wind W</span>
+            <span id="val-w" class="vec-val" style="color: var(--violet);">&lt;0.0, 0.0&gt;</span>
+            <span id="meta-w" class="vec-meta">|W|=0.0  0°</span>
+          </div>
+          <div class="vec-row" style="border-top: 1px solid rgba(148,184,209,0.2); padding-top: 4px; margin-top: 2px;">
+            <span class="vec-name"><span class="dot-swatch" style="background: var(--emerald);"></span>Resultant R</span>
+            <span id="val-r" class="vec-val" style="color: var(--emerald);">&lt;4.0, 0.0&gt;</span>
+            <span id="meta-r" class="vec-meta">|R|=4.0  0°</span>
+          </div>
+        </div>
+
+        <div id="telemetry-dock" class="hidden">
+          <div class="vec-row">
+            <span class="vec-name"><span class="dot-swatch" style="background: var(--cyan);"></span>Dock Wall D</span>
+            <span id="val-d" class="vec-val" style="color: var(--cyan);">&lt;3.0, 4.0&gt;</span>
+            <span id="meta-d" class="vec-meta">Pier Axis</span>
+          </div>
+          <div class="vec-row">
+            <span class="vec-name"><span class="dot-swatch" style="background: var(--gold);"></span>Thruster T</span>
+            <span id="val-t" class="vec-val" style="color: var(--gold);">&lt;4.0, -3.0&gt;</span>
+            <span id="meta-t" class="vec-meta">Aim Into Pier</span>
+          </div>
+          <div id="dot-banner" class="dot-product-banner">
+            <span id="val-dot" class="vec-val">T · D = 0.0</span>
+            <span id="val-angle" class="vec-val">θ = 90.0°</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="plate controls-panel">
+        <div class="stepper-group">
+          <div class="axis-stepper">
+            <span id="label-ax-x" class="axis-label">hx</span>
+            <button id="btn-x-dec" class="step-btn" type="button" aria-label="Decrease X">−</button>
+            <span id="num-x" class="axis-num">4.0</span>
+            <button id="btn-x-inc" class="step-btn" type="button" aria-label="Increase X">+</button>
+          </div>
+          <div class="axis-stepper">
+            <span id="label-ax-y" class="axis-label">hy</span>
+            <button id="btn-y-dec" class="step-btn" type="button" aria-label="Decrease Y">−</button>
+            <span id="num-y" class="axis-num">2.0</span>
+            <button id="btn-y-inc" class="step-btn" type="button" aria-label="Increase Y">+</button>
+          </div>
+        </div>
+
+        <button id="btn-launch" class="action-btn btn-launch" type="button">Launch</button>
+        <button id="btn-reset" class="action-btn btn-reset" type="button">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="status-toast"></div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="overlay-backdrop">
+    <div class="modal-card">
+      <div class="title-kicker">Maritime Robotics Navigation</div>
+      <h1 class="game-title">VECTOR HELM</h1>
+      <p id="title-desc" class="modal-desc">
+        Combine heading <strong>H</strong> with river currents <strong>C</strong> and crosswinds <strong>W</strong> into true resultant trajectories <strong>R = H + C + W</strong>, dodge whirlpools &amp; debris, and align perpendicular docking thrusters where <strong>T · D = 0</strong>.
+      </p>
+      <div class="legend-row">
+        <span class="legend-item"><span class="dot-swatch" style="background: var(--gold);"></span>Heading H / Thruster T</span>
+        <span class="legend-item"><span class="dot-swatch" style="background: var(--cyan);"></span>Current C / Dock D</span>
+        <span class="legend-item"><span class="dot-swatch" style="background: var(--violet);"></span>Crosswind W</span>
+        <span class="legend-item"><span class="dot-swatch" style="background: var(--emerald);"></span>Resultant R</span>
+      </div>
+      <button id="btn-start" class="primary-cta" type="button" disabled>Start Mission</button>
+    </div>
+  </div>
+
+  <!-- Mission Complete / Game Over Overlay -->
+  <div id="result-overlay" class="overlay-backdrop hidden">
+    <div class="modal-card">
+      <div id="result-kicker" class="title-kicker">Mission Complete</div>
+      <h2 id="result-title" class="game-title" style="font-size: 34px;">Precision Dock!</h2>
+      <p id="result-desc" class="modal-desc"></p>
+      <div class="result-metrics">
+        <div class="metric-box">
+          <span class="stat-label">Mission Score</span>
+          <span id="result-mission-score" class="stat-val">+500</span>
+        </div>
+        <div class="metric-box">
+          <span class="stat-label">Total Score</span>
+          <span id="result-total-score" class="stat-val" style="color: var(--emerald);">1250</span>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-next" class="primary-cta" type="button">Next Mission</button>
+        <button id="btn-replay" class="action-btn btn-reset" type="button">Replay</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,903 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Twilight Radian Wheel</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #0b0d21;
+      --panel-bg: rgba(14, 18, 44, 0.86);
+      --panel-border: rgba(94, 234, 255, 0.34);
+      --cyan: #5eeaff;
+      --magenta: #ff66c4;
+      --gold: #ffd166;
+      --mint: #5effb8;
+      --text-main: #f4f7ff;
+      --text-dim: #a9b4d9;
+      --font-display: 'ChakraPetch', system-ui, -apple-system, sans-serif;
+      --font-math: 'SpaceMono', 'DejaVu Sans Mono', 'Cambria Math', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-display);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Overlay root */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    /* Top HUD Bar */
+    #top-hud {
+      position: absolute;
+      top: max(12px, env(safe-area-inset-top));
+      left: max(14px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+    #top-hud.visible {
+      display: flex;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    }
+
+    .hud-label {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      font-weight: 700;
+    }
+
+    .hud-value {
+      font-family: var(--font-math);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .hud-value.gold { color: var(--gold); }
+    .hud-value.cyan { color: var(--cyan); }
+    .hud-value.mint { color: var(--mint); }
+
+    .hud-btn {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      border-radius: 10px;
+      min-height: 36px;
+      padding: 6px 12px;
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      backdrop-filter: blur(8px);
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .hud-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(24, 34, 76, 0.92);
+    }
+    .hud-btn:active {
+      transform: scale(0.96);
+    }
+    .hud-btn.active {
+      border-color: var(--gold);
+      color: var(--gold);
+      background: rgba(58, 46, 20, 0.78);
+    }
+
+    /* Operator Console (Right Panel) */
+    #operator-console {
+      position: absolute;
+      top: max(60px, calc(env(safe-area-inset-top) + 52px));
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      width: 344px;
+      max-width: 42vw;
+      background: var(--panel-bg);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 18px;
+      padding: 14px 16px;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: auto;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55), inset 0 0 24px rgba(94, 234, 255, 0.06);
+      overflow-y: auto;
+    }
+    #operator-console.visible {
+      display: flex;
+    }
+
+    .console-section {
+      background: rgba(8, 11, 28, 0.62);
+      border: 1px solid rgba(130, 165, 255, 0.2);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      gap: 6px;
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.04em;
+      background: rgba(94, 234, 255, 0.14);
+      color: var(--cyan);
+      border: 1px solid rgba(94, 234, 255, 0.35);
+    }
+    .badge.locked {
+      background: rgba(94, 255, 184, 0.18);
+      color: var(--mint);
+      border-color: rgba(94, 255, 184, 0.5);
+    }
+    .badge.coterminal {
+      background: rgba(255, 102, 196, 0.16);
+      color: var(--magenta);
+      border-color: rgba(255, 102, 196, 0.45);
+    }
+    .badge.negative {
+      background: rgba(255, 209, 102, 0.16);
+      color: var(--gold);
+      border-color: rgba(255, 209, 102, 0.45);
+    }
+
+    .target-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    #target-angle-display {
+      font-family: var(--font-math);
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--gold);
+      text-shadow: 0 0 14px rgba(255, 209, 102, 0.45);
+      line-height: 1.15;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    #current-angle-display {
+      font-family: var(--font-math);
+      font-size: 12.5px;
+      color: var(--cyan);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .nudge-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .nudge-btn {
+      background: rgba(20, 29, 64, 0.85);
+      border: 1px solid rgba(94, 234, 255, 0.3);
+      color: var(--text-main);
+      border-radius: 8px;
+      padding: 6px 4px;
+      font-family: var(--font-math);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      min-height: 34px;
+      transition: background 0.12s, border-color 0.12s, transform 0.08s;
+    }
+    .nudge-btn:hover {
+      background: rgba(34, 52, 105, 0.95);
+      border-color: var(--cyan);
+    }
+    .nudge-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Coordinate Chips */
+    .coord-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .coord-chip {
+      background: rgba(18, 26, 58, 0.9);
+      border: 1.5px solid rgba(130, 165, 255, 0.3);
+      border-radius: 10px;
+      padding: 8px 4px;
+      color: var(--text-main);
+      font-family: var(--font-math);
+      font-size: 12.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      min-height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      transition: border-color 0.14s, background 0.14s, box-shadow 0.14s, transform 0.08s;
+    }
+    .coord-chip:hover {
+      border-color: var(--cyan);
+      background: rgba(28, 42, 92, 0.95);
+    }
+    .coord-chip.selected {
+      border-color: var(--cyan);
+      background: rgba(22, 74, 102, 0.85);
+      box-shadow: 0 0 12px rgba(94, 234, 255, 0.38);
+      color: #ffffff;
+    }
+    .coord-chip:active {
+      transform: scale(0.97);
+    }
+
+    /* Quadrant ASTC Pills */
+    .quad-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+    }
+
+    .quad-btn {
+      background: rgba(18, 26, 58, 0.9);
+      border: 1.5px solid rgba(130, 165, 255, 0.28);
+      border-radius: 9px;
+      padding: 6px 2px;
+      color: var(--text-main);
+      font-family: var(--font-display);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      min-height: 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.15;
+      transition: border-color 0.14s, background 0.14s, box-shadow 0.14s, transform 0.08s;
+    }
+    .quad-btn span.sub {
+      font-size: 10px;
+      color: var(--text-dim);
+      font-weight: 400;
+    }
+    .quad-btn:hover {
+      border-color: var(--magenta);
+    }
+    .quad-btn.selected {
+      border-color: var(--magenta);
+      background: rgba(94, 24, 78, 0.82);
+      box-shadow: 0 0 12px rgba(255, 102, 196, 0.38);
+    }
+    .quad-btn.selected span.sub {
+      color: #ffd6f0;
+    }
+
+    /* Reward Drop Cycle + Dock CTA */
+    .dock-area {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: auto;
+    }
+
+    .reward-cycle-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(8, 11, 28, 0.72);
+      border: 1px solid rgba(255, 209, 102, 0.28);
+      border-radius: 10px;
+      padding: 6px 10px;
+    }
+
+    .reward-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .reward-tiers {
+      display: flex;
+      gap: 6px;
+    }
+
+    .reward-tier {
+      font-family: var(--font-math);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 8px;
+      color: var(--text-dim);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid transparent;
+      transition: all 0.18s ease;
+    }
+    .reward-tier.active {
+      color: #1c1300;
+      background: var(--gold);
+      border-color: #fff2c2;
+      box-shadow: 0 0 12px rgba(255, 209, 102, 0.65);
+      transform: scale(1.06);
+    }
+
+    #dock-btn {
+      width: 100%;
+      min-height: 48px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(94, 234, 255, 0.65);
+      background: linear-gradient(135deg, #1b8aa8 0%, #5b32a8 55%, #b83280 100%);
+      color: #ffffff;
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(91, 50, 168, 0.45);
+      transition: transform 0.1s ease, filter 0.15s ease, box-shadow 0.15s ease;
+    }
+    #dock-btn:hover {
+      filter: brightness(1.12);
+      box-shadow: 0 6px 24px rgba(94, 234, 255, 0.45);
+    }
+    #dock-btn:active {
+      transform: scale(0.98);
+    }
+    #dock-btn.ready {
+      border-color: var(--gold);
+      background: linear-gradient(135deg, #0ea5b7 0%, #3b82f6 50%, #ec4899 100%);
+      box-shadow: 0 0 22px rgba(94, 234, 255, 0.55);
+    }
+
+    #feedback-box {
+      min-height: 38px;
+      font-size: 12.5px;
+      line-height: 1.35;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: rgba(10, 14, 34, 0.72);
+      border: 1px solid rgba(130, 165, 255, 0.18);
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+    }
+    #feedback-box.success {
+      border-color: rgba(94, 255, 184, 0.55);
+      background: rgba(14, 52, 42, 0.78);
+      color: #caffea;
+    }
+    #feedback-box.gentle {
+      border-color: rgba(255, 209, 102, 0.55);
+      background: rgba(58, 42, 16, 0.8);
+      color: #ffefc2;
+    }
+
+    /* Title & Shift Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 38% 50%, rgba(16, 18, 48, 0.28) 0%, rgba(8, 10, 26, 0.76) 100%);
+      pointer-events: auto;
+      transition: opacity 0.25s ease;
+    }
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 470px;
+      background: rgba(13, 17, 42, 0.92);
+      border: 1.5px solid rgba(94, 234, 255, 0.45);
+      border-radius: 22px;
+      padding: 26px 28px;
+      text-align: center;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65), 0 0 36px rgba(94, 234, 255, 0.14);
+    }
+
+    .modal-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 6px;
+    }
+
+    .modal-title {
+      font-size: 34px;
+      font-weight: 700;
+      line-height: 1.1;
+      margin: 0 0 10px 0;
+      background: linear-gradient(90deg, #5eeaff 0%, #ffd166 52%, #ff66c4 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .modal-desc {
+      font-size: 14.5px;
+      line-height: 1.45;
+      color: var(--text-dim);
+      margin: 0 0 18px 0;
+    }
+
+    .modal-steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .step-chip {
+      background: rgba(22, 30, 68, 0.72);
+      border: 1px solid rgba(130, 165, 255, 0.24);
+      border-radius: 12px;
+      padding: 10px 9px;
+      font-size: 12px;
+      line-height: 1.3;
+      color: var(--text-main);
+    }
+    .step-chip strong {
+      display: block;
+      color: var(--gold);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+
+    .primary-cta {
+      width: 100%;
+      min-height: 50px;
+      border-radius: 14px;
+      border: 1.5px solid var(--gold);
+      background: linear-gradient(135deg, #0ea5b7 0%, #6d28d9 52%, #db2777 100%);
+      color: #ffffff;
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 8px 26px rgba(219, 39, 119, 0.35);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .primary-cta:hover {
+      filter: brightness(1.12);
+    }
+    .primary-cta:active {
+      transform: scale(0.98);
+    }
+
+    .secondary-cta {
+      width: 100%;
+      min-height: 42px;
+      margin-top: 8px;
+      border-radius: 12px;
+      border: 1px solid rgba(94, 234, 255, 0.38);
+      background: rgba(20, 30, 66, 0.8);
+      color: var(--text-main);
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 14px 0 18px;
+    }
+    .summary-stat {
+      background: rgba(16, 24, 56, 0.8);
+      border: 1px solid rgba(94, 234, 255, 0.25);
+      border-radius: 12px;
+      padding: 10px 6px;
+    }
+    .summary-stat .val {
+      font-family: var(--font-math);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--gold);
+    }
+    .summary-stat .lbl {
+      font-size: 11px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-top: 2px;
+    }
+
+    #title-best-score {
+      margin-top: 12px;
+      font-family: var(--font-math);
+      font-size: 13px;
+      color: var(--gold);
+    }
+
+    /* Compact responsive adjustments for narrow editor panes */
+    @media (max-width: 920px), (max-height: 520px) {
+      #operator-console {
+        width: 312px;
+        max-width: 47vw;
+        padding: 8px 10px;
+        gap: 6px;
+        top: max(46px, calc(env(safe-area-inset-top) + 42px));
+        bottom: max(8px, env(safe-area-inset-bottom));
+      }
+      .console-section {
+        padding: 6px 8px;
+      }
+      .section-head {
+        margin-bottom: 4px;
+      }
+      #target-angle-display {
+        font-size: 20px;
+      }
+      .nudge-row {
+        margin-top: 5px;
+        gap: 4px;
+      }
+      .nudge-btn {
+        min-height: 28px;
+        padding: 3px 2px;
+        font-size: 11px;
+      }
+      .coord-grid {
+        gap: 5px;
+      }
+      .coord-chip {
+        min-height: 32px;
+        font-size: 11.5px;
+        padding: 4px 3px;
+      }
+      .quad-grid {
+        gap: 4px;
+      }
+      .quad-btn {
+        min-height: 32px;
+        padding: 3px 2px;
+        font-size: 10px;
+      }
+      .dock-area {
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+      }
+      .reward-cycle-bar {
+        padding: 4px 6px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+        flex-shrink: 0;
+      }
+      .reward-label {
+        font-size: 9px;
+      }
+      .reward-tier {
+        font-size: 10px;
+        padding: 1px 5px;
+      }
+      #dock-btn {
+        min-height: 36px;
+        font-size: 13px;
+        flex: 1;
+      }
+      #feedback-box {
+        display: none;
+      }
+      .console-section {
+        padding: 5px 7px;
+      }
+      .section-title {
+        font-size: 10px;
+      }
+      .badge {
+        font-size: 10px;
+        padding: 1px 6px;
+      }
+      .nudge-btn {
+        min-height: 24px;
+        padding: 2px;
+      }
+      .coord-chip {
+        min-height: 28px;
+      }
+      .quad-btn {
+        min-height: 28px;
+      }
+      .hud-pill {
+        padding: 4px 9px;
+      }
+      .hud-value {
+        font-size: 13px;
+      }
+      .hud-btn {
+        min-height: 30px;
+        padding: 4px 9px;
+        font-size: 12px;
+      }
+      .modal-card {
+        padding: 14px 18px;
+        max-width: 440px;
+      }
+      .modal-title {
+        font-size: 24px;
+        margin-bottom: 6px;
+      }
+      .modal-desc {
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+      .modal-steps {
+        margin-bottom: 12px;
+      }
+      .step-chip {
+        padding: 7px 7px;
+        font-size: 11px;
+      }
+      .primary-cta {
+        min-height: 42px;
+        font-size: 15px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top HUD -->
+    <div id="top-hud">
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span class="hud-label">Shift</span>
+          <span class="hud-value cyan" id="hud-shift">1 • 1/6</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">Score</span>
+          <span class="hud-value gold" id="hud-score">0</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">Streak</span>
+          <span class="hud-value mint" id="hud-streak">0</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">Stars</span>
+          <span class="hud-value gold" id="hud-stars">★ 0</span>
+        </div>
+      </div>
+      <div class="hud-group">
+        <button class="hud-btn" id="btn-hint" type="button" title="Toggle ASTC &amp; Target Guide (H)">Hint: OFF</button>
+        <button class="hud-btn" id="btn-mute" type="button" title="Toggle Audio (M)">Sound: ON</button>
+      </div>
+    </div>
+
+    <!-- Operator Console -->
+    <aside id="operator-console" aria-label="Operator Angle Console">
+      <div class="console-section">
+        <div class="section-head">
+          <span class="section-title">1. Spin Wheel to Target θ</span>
+          <span class="badge" id="order-mode-badge">Radians</span>
+        </div>
+        <div class="target-row">
+          <div id="target-angle-display">π/6</div>
+          <div id="current-angle-display">
+            <div>Wheel: 0 (0°)</div>
+            <div id="angle-lock-status" style="font-size:11px;color:#a9b4d9;">Drag wheel or use ◀ ▶</div>
+          </div>
+        </div>
+        <div class="nudge-row">
+          <button class="nudge-btn" id="btn-step-ccw" type="button" title="Next Stop Counterclockwise (E)">↺ Stop</button>
+          <button class="nudge-btn" id="btn-nudge-ccw" type="button" title="Rotate +15°">+15°</button>
+          <button class="nudge-btn" id="btn-nudge-cw" type="button" title="Rotate -15°">-15°</button>
+          <button class="nudge-btn" id="btn-step-cw" type="button" title="Previous Stop Clockwise (Q)">↻ Stop</button>
+        </div>
+      </div>
+
+      <div class="console-section">
+        <div class="section-head">
+          <span class="section-title">2. Snap (cos θ, sin θ)</span>
+          <span class="badge" id="coord-status-badge">Pick Tag</span>
+        </div>
+        <div class="coord-grid" id="coord-grid"></div>
+      </div>
+
+      <div class="console-section">
+        <div class="section-head">
+          <span class="section-title">3. Verify Quadrant Sign</span>
+          <span class="badge" id="astc-badge">ASTC</span>
+        </div>
+        <div class="quad-grid" id="quad-grid">
+          <button class="quad-btn" data-quad="QI" type="button">Q I<span class="sub">All +</span></button>
+          <button class="quad-btn" data-quad="QII" type="button">Q II<span class="sub">Sin +</span></button>
+          <button class="quad-btn" data-quad="QIII" type="button">Q III<span class="sub">Tan +</span></button>
+          <button class="quad-btn" data-quad="QIV" type="button">Q IV<span class="sub">Cos +</span></button>
+          <button class="quad-btn" data-quad="AXIS" type="button">Axis<span class="sub">0 / ±1</span></button>
+        </div>
+      </div>
+
+      <div class="dock-area">
+        <div class="reward-cycle-bar">
+          <span class="reward-label">Timing Drop</span>
+          <div class="reward-tiers" id="reward-tiers">
+            <span class="reward-tier active" data-tier="1">★ 1</span>
+            <span class="reward-tier" data-tier="2">★★ 2</span>
+            <span class="reward-tier" data-tier="3">★★★ 3</span>
+          </div>
+        </div>
+        <button id="dock-btn" type="button">DOCK CABIN</button>
+        <div id="feedback-box">Spin the luminous wheel to match θ, tag exact coordinates, and dock!</div>
+      </div>
+    </aside>
+
+    <!-- Title Overlay -->
+    <div class="modal-backdrop" id="title-overlay">
+      <div class="modal-card">
+        <div class="modal-kicker">Waterfront Unit Circle Operator</div>
+        <h1 class="modal-title">TWILIGHT RADIAN WHEEL</h1>
+        <p class="modal-desc">
+          Pilot the glowing radius-1 Ferris wheel across the twilight bay. Align cabins to exact radian and degree stops, tag exact radical coordinates, and time your dock for 1–3 star drops.
+        </p>
+        <div class="modal-steps">
+          <div class="step-chip"><strong>1. Spin θ</strong>Drag wheel or press ◀ ▶ to align the cabin.</div>
+          <div class="step-chip"><strong>2. Tag (x, y)</strong>Snap exact (cos θ, sin θ) radicals &amp; ASTC sign.</div>
+          <div class="step-chip"><strong>3. Time Dock</strong>Hit Dock on ★★★ for bonus boardwalk stars!</div>
+        </div>
+        <button class="primary-cta" id="btn-start-game" type="button">START SHIFT</button>
+        <div id="title-best-score"></div>
+      </div>
+    </div>
+
+    <!-- Shift Summary Overlay -->
+    <div class="modal-backdrop hidden" id="shift-overlay">
+      <div class="modal-card">
+        <div class="modal-kicker" id="shift-kicker">Shift Complete</div>
+        <h2 class="modal-title" id="shift-title">BOARDWALK MASTERED</h2>
+        <p class="modal-desc" id="shift-subtitle">Every passenger cabin docked smoothly along the unit circle.</p>
+        <div class="summary-stats">
+          <div class="summary-stat">
+            <div class="val" id="sum-score">0</div>
+            <div class="lbl">Score</div>
+          </div>
+          <div class="summary-stat">
+            <div class="val" id="sum-stars">★ 0</div>
+            <div class="lbl">Stars</div>
+          </div>
+          <div class="summary-stat">
+            <div class="val" id="sum-accuracy">100%</div>
+            <div class="lbl">Accuracy</div>
+          </div>
+        </div>
+        <button class="primary-cta" id="btn-next-shift" type="button">NEXT SHIFT</button>
+        <button class="secondary-cta" id="btn-replay-shift" type="button">REPLAY SHIFT</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

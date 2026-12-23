@@ -1,0 +1,931 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Harmonic Tide Lab — Retro Oscilloscope Wave Synthesizer</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #0b100e;
+      --panel-dark: rgba(15, 23, 20, 0.92);
+      --panel-border: rgba(88, 178, 134, 0.28);
+      --phosphor: #46ff92;
+      --phosphor-dim: #26a862;
+      --cyan: #57d8ff;
+      --amber: #ffbe55;
+      --danger: #ff6b52;
+      --text-main: #d8f5e5;
+      --text-muted: #84ae98;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: var(--bg-deep);
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(45, 110, 78, 0.16), transparent 60%),
+        url('assets/bg_chassis.png');
+      background-size: cover;
+      background-position: center;
+      color: var(--text-main);
+      font-family: 'Space Mono', monospace;
+    }
+
+    #lab-shell {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      display: grid;
+      grid-template-rows: auto auto 1fr auto;
+      gap: 8px;
+      padding:
+        max(10px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-right))
+        max(10px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
+    }
+
+    /* ── Top Telemetry Bar ── */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 12px;
+      background: var(--panel-dark);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      box-shadow: inset 0 1px 0 rgba(160, 255, 200, 0.08), 0 4px 16px rgba(0, 0, 0, 0.45);
+      flex-wrap: nowrap;
+      min-height: 44px;
+    }
+
+    .brand-block {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: clamp(14px, 1.8vw, 18px);
+      letter-spacing: 0.08em;
+      color: var(--phosphor);
+      text-shadow: 0 0 10px rgba(70, 255, 146, 0.45);
+      white-space: nowrap;
+    }
+
+    .stage-pill {
+      font-size: clamp(11px, 1.25vw, 13px);
+      font-weight: 700;
+      color: #c8f5ff;
+      background: rgba(24, 62, 74, 0.55);
+      border: 1px solid rgba(87, 216, 255, 0.35);
+      border-radius: 5px;
+      padding: 3px 9px;
+      white-space: nowrap;
+    }
+
+    .telemetry-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .meter-box {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+    }
+
+    .meter-label {
+      color: var(--text-muted);
+      font-size: 10px;
+      letter-spacing: 0.06em;
+    }
+
+    .energy-track {
+      width: clamp(64px, 8vw, 110px);
+      height: 8px;
+      background: #08120e;
+      border: 1px solid rgba(70, 255, 146, 0.3);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .energy-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #1cc769, #6dffb5);
+      box-shadow: 0 0 8px rgba(70, 255, 146, 0.65);
+      transition: width 0.35s ease;
+    }
+
+    .breakers-box {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .breaker-led {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+    .breaker-led.is-on {
+      background: var(--phosphor);
+      box-shadow: 0 0 7px var(--phosphor);
+    }
+    .breaker-led.is-tripped {
+      background: #471815;
+      border-color: rgba(255, 107, 82, 0.45);
+    }
+
+    .score-val {
+      font-weight: 700;
+      color: #fff;
+      font-size: 13px;
+    }
+
+    .audio-controls {
+      display: flex;
+      gap: 6px;
+    }
+
+    .ctrl-btn {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--phosphor);
+      background: rgba(14, 34, 25, 0.9);
+      border: 1px solid rgba(70, 255, 146, 0.35);
+      border-radius: 5px;
+      padding: 5px 9px;
+      cursor: pointer;
+      min-height: 32px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .ctrl-btn:hover {
+      background: rgba(28, 66, 48, 0.95);
+    }
+    .ctrl-btn.is-muted {
+      color: var(--text-muted);
+      border-color: rgba(132, 174, 152, 0.25);
+    }
+
+    /* ── Live Equation & Match Strip ── */
+    .eq-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 14px;
+      background: rgba(8, 17, 13, 0.92);
+      border: 1px solid rgba(70, 255, 146, 0.25);
+      border-radius: 8px;
+    }
+
+    .eq-left {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .eq-formula {
+      font-family: 'Space Mono', monospace;
+      font-size: clamp(13px, 1.7vw, 19px);
+      font-weight: 700;
+      color: #b8ffd6;
+      text-shadow: 0 0 10px rgba(70, 255, 146, 0.38);
+      letter-spacing: 0.02em;
+    }
+
+    .eq-period {
+      font-size: clamp(11px, 1.15vw, 13px);
+      color: var(--cyan);
+      background: rgba(18, 44, 56, 0.55);
+      border: 1px solid rgba(87, 216, 255, 0.28);
+      border-radius: 4px;
+      padding: 2px 8px;
+      white-space: nowrap;
+    }
+
+    .eq-subtitle {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: none;
+    }
+    @media (min-width: 1080px) {
+      .eq-subtitle {
+        display: inline;
+      }
+    }
+
+    .match-group {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-shrink: 0;
+    }
+
+    .match-track {
+      width: clamp(72px, 10vw, 136px);
+      height: 9px;
+      background: #06100c;
+      border: 1px solid rgba(70, 255, 146, 0.3);
+      border-radius: 5px;
+      overflow: hidden;
+    }
+
+    .match-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #ffbe55, #46ff92);
+      transition: width 0.08s linear;
+    }
+
+    .match-badge {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+      min-width: 82px;
+      text-align: right;
+    }
+    .match-badge.is-close {
+      color: var(--amber);
+    }
+    .match-badge.is-locked {
+      color: #7dffd4;
+      text-shadow: 0 0 9px rgba(100, 255, 218, 0.65);
+    }
+
+    /* ── Oscilloscope CRT Bezel ── */
+    .scope-bezel {
+      position: relative;
+      min-height: 0;
+      background: linear-gradient(180deg, #1b2421 0%, #0e1412 100%);
+      border: 2px solid #2b3a34;
+      border-radius: 14px;
+      padding: 8px;
+      box-shadow:
+        inset 0 2px 10px rgba(0, 0, 0, 0.85),
+        0 8px 24px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .scope-screen-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid rgba(64, 180, 120, 0.32);
+      background: #020906;
+    }
+
+    #scope-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .scope-legend {
+      position: absolute;
+      left: 46px;
+      top: 8px;
+      display: flex;
+      gap: 12px;
+      pointer-events: none;
+      font-size: 11px;
+      background: rgba(4, 14, 10, 0.78);
+      border: 1px solid rgba(70, 255, 146, 0.22);
+      border-radius: 5px;
+      padding: 3px 9px;
+    }
+
+    .mobile-eq-pill {
+      display: none;
+      position: absolute;
+      left: 38px;
+      bottom: 24px;
+      pointer-events: none;
+      font-size: 11px;
+      font-weight: 700;
+      color: #b8ffd6;
+      background: rgba(4, 14, 10, 0.84);
+      border: 1px solid rgba(70, 255, 146, 0.3);
+      border-radius: 5px;
+      padding: 3px 8px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      color: #c2ebd4;
+    }
+    .legend-swatch {
+      width: 14px;
+      height: 3px;
+      border-radius: 2px;
+    }
+    .swatch-live {
+      background: #46ff92;
+      box-shadow: 0 0 6px #46ff92;
+    }
+    .swatch-target {
+      background: repeating-linear-gradient(
+        90deg,
+        #57d8ff 0 5px,
+        transparent 5px 8px
+      );
+    }
+
+    /* ── Rotary Synthesizer Knob Deck ── */
+    .console-deck {
+      background: var(--panel-dark);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      box-shadow: inset 0 1px 0 rgba(160, 255, 200, 0.08), 0 6px 18px rgba(0, 0, 0, 0.5);
+    }
+
+    .knob-deck {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .knob-module {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(9, 16, 14, 0.85);
+      border: 1px solid rgba(74, 140, 108, 0.24);
+      border-radius: 8px;
+      padding: 7px 8px 6px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .knob-module.is-selected,
+    .knob-module.is-active {
+      border-color: rgba(70, 255, 146, 0.65);
+      box-shadow: 0 0 14px rgba(70, 255, 146, 0.18);
+    }
+
+    .knob-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 2px;
+    }
+
+    .knob-led {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .led-off {
+      background: #23332c;
+      border: 1px solid #3c544a;
+    }
+    .led-close {
+      background: var(--amber);
+      box-shadow: 0 0 7px var(--amber);
+    }
+    .led-locked {
+      background: #64ffda;
+      box-shadow: 0 0 9px #64ffda;
+    }
+
+    .knob-label {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      color: var(--text-main);
+    }
+
+    .knob-keyhint {
+      font-size: 10px;
+      color: var(--text-muted);
+      background: rgba(30, 52, 42, 0.65);
+      border-radius: 3px;
+      padding: 1px 5px;
+    }
+
+    .knob-dial {
+      width: clamp(64px, 9.5vh, 92px);
+      height: clamp(64px, 9.5vh, 92px);
+      cursor: ns-resize;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .knob-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .knob-footer {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+      margin-top: 2px;
+    }
+
+    .knob-step-btn {
+      width: 30px;
+      height: 30px;
+      min-width: 30px;
+      border-radius: 5px;
+      border: 1px solid rgba(88, 178, 134, 0.35);
+      background: rgba(20, 38, 30, 0.9);
+      color: var(--phosphor);
+      font-family: 'Space Mono', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    .knob-step-btn:active {
+      background: rgba(52, 118, 84, 0.9);
+    }
+
+    .knob-readout {
+      text-align: center;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .knob-val {
+      font-size: 14px;
+      font-weight: 700;
+      color: #d9ffea;
+      line-height: 1.15;
+    }
+
+    .knob-sub {
+      font-size: 10px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ── Overlays (Title & Stage Clear / Victory / Game Over) ── */
+    .overlay-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(4, 10, 8, 0.72);
+      backdrop-filter: blur(3px);
+      padding: 16px;
+    }
+
+    .overlay-backdrop.is-hidden {
+      display: none;
+    }
+
+    .crt-card {
+      width: min(560px, 94vw);
+      background: rgba(7, 19, 14, 0.95);
+      border: 2px solid rgba(70, 255, 146, 0.58);
+      border-radius: 12px;
+      padding: 22px 26px;
+      box-shadow:
+        0 0 36px rgba(46, 255, 130, 0.18),
+        inset 0 0 24px rgba(46, 255, 130, 0.08);
+      text-align: center;
+    }
+
+    .crt-eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      color: var(--cyan);
+      margin-bottom: 6px;
+    }
+
+    .crt-heading {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: clamp(26px, 4vw, 40px);
+      margin: 0 0 8px;
+      color: var(--phosphor);
+      text-shadow: 0 0 18px rgba(70, 255, 146, 0.52);
+      letter-spacing: 0.06em;
+    }
+
+    .crt-desc {
+      font-size: 13px;
+      line-height: 1.5;
+      color: #c5e8d6;
+      margin: 0 0 14px;
+    }
+
+    .crt-eq-preview {
+      display: inline-block;
+      font-size: clamp(13px, 1.8vw, 16px);
+      font-weight: 700;
+      color: #a9ffd2;
+      background: rgba(12, 34, 24, 0.9);
+      border: 1px solid rgba(70, 255, 146, 0.35);
+      border-radius: 6px;
+      padding: 6px 14px;
+      margin-bottom: 14px;
+    }
+
+    .crt-controls-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin: 0 0 16px;
+    }
+
+    .best-record {
+      font-size: 11px;
+      color: var(--amber);
+      margin-bottom: 14px;
+    }
+    .best-record.is-hidden {
+      display: none;
+    }
+
+    .primary-cta {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 18px;
+      letter-spacing: 0.08em;
+      color: #03140c;
+      background: linear-gradient(180deg, #6dffad 0%, #2de07d 100%);
+      border: none;
+      border-radius: 8px;
+      padding: 12px 28px;
+      min-height: 46px;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(70, 255, 146, 0.48);
+      transition: transform 0.1s, filter 0.15s;
+    }
+    .primary-cta:hover {
+      filter: brightness(1.08);
+    }
+    .primary-cta:active {
+      transform: scale(0.97);
+    }
+
+    .modal-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 14px 0 18px;
+    }
+
+    .stat-pill {
+      background: rgba(12, 30, 22, 0.9);
+      border: 1px solid rgba(70, 255, 146, 0.25);
+      border-radius: 6px;
+      padding: 8px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .stat-pill span {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+    .stat-pill strong {
+      font-size: 14px;
+      color: #e4fff0;
+    }
+
+    /* Hide gameplay chrome while title overlay is active (keep live CRT canvas visible!) */
+    #lab-shell.is-title-screen .top-bar,
+    #lab-shell.is-title-screen .eq-bar,
+    #lab-shell.is-title-screen .console-deck,
+    #lab-shell.is-title-screen .scope-legend,
+    #lab-shell.is-title-screen .mobile-eq-pill {
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    /* ── Responsive: Landscape Phone (e.g. 844x390) ── */
+    @media (max-height: 480px) and (orientation: landscape) {
+      #lab-shell {
+        grid-template-rows: auto 1fr;
+        grid-template-columns: minmax(0, 1fr) 312px;
+        gap: 6px;
+        padding:
+          max(6px, env(safe-area-inset-top))
+          max(10px, env(safe-area-inset-right))
+          max(6px, env(safe-area-inset-bottom))
+          max(10px, env(safe-area-inset-left));
+      }
+
+      .top-bar {
+        grid-column: 1 / -1;
+        padding: 4px 10px;
+        min-height: 36px;
+        gap: 6px;
+      }
+
+      .brand-title {
+        font-size: 13px;
+      }
+
+      .stage-pill {
+        font-size: 10px;
+        padding: 2px 7px;
+      }
+
+      .telemetry-group {
+        gap: 8px;
+      }
+
+      .meter-label,
+      .energy-track {
+        display: none;
+      }
+
+      .meter-box {
+        font-size: 11px;
+        gap: 4px;
+      }
+
+      .ctrl-btn {
+        font-size: 10px;
+        padding: 4px 7px;
+        min-height: 28px;
+      }
+
+      .eq-bar {
+        display: none;
+      }
+
+      .mobile-eq-pill {
+        display: inline-block;
+      }
+
+      .scope-legend {
+        left: 38px;
+        top: 6px;
+        font-size: 10px;
+        padding: 2px 7px;
+      }
+
+      .scope-bezel {
+        grid-column: 1;
+        grid-row: 2;
+        padding: 5px;
+        min-width: 0;
+      }
+
+      .console-deck {
+        grid-column: 2;
+        grid-row: 2;
+        padding: 6px;
+        display: flex;
+        align-items: stretch;
+        min-width: 0;
+        overflow: hidden;
+      }
+
+      .knob-deck {
+        width: 100%;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+
+      .knob-module {
+        padding: 4px 5px;
+        min-width: 0;
+        overflow: hidden;
+      }
+
+      .knob-label {
+        font-size: 11px;
+      }
+
+      .knob-dial {
+        width: 48px;
+        height: 48px;
+      }
+
+      .knob-keyhint {
+        display: none;
+      }
+
+      .knob-footer {
+        gap: 3px;
+      }
+
+      .knob-step-btn {
+        width: 26px;
+        height: 26px;
+        min-width: 26px;
+        font-size: 14px;
+      }
+
+      .knob-val {
+        font-size: 11px;
+      }
+
+      .knob-sub {
+        font-size: 9px;
+      }
+
+      .crt-card {
+        padding: 14px 18px;
+      }
+      .crt-desc {
+        margin-bottom: 8px;
+        font-size: 12px;
+      }
+      .crt-eq-preview {
+        margin-bottom: 8px;
+        padding: 4px 10px;
+      }
+    }
+
+    /* ── Responsive: Narrow Editor Pane (~820px) & Portrait Fallback ── */
+    @media (max-width: 860px) and (min-height: 481px) {
+      .brand-title {
+        font-size: 14px;
+      }
+      .telemetry-group {
+        gap: 8px;
+      }
+      .meter-label {
+        display: none;
+      }
+      .knob-keyhint {
+        display: none;
+      }
+      .knob-deck {
+        gap: 7px;
+      }
+      .knob-dial {
+        width: 68px;
+        height: 68px;
+      }
+    }
+
+    @media (max-width: 560px) and (orientation: portrait) {
+      .knob-deck {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .modal-stats {
+        grid-template-columns: 1fr;
+      }
+      .top-bar {
+        flex-wrap: wrap;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="lab-shell" class="is-title-screen">
+    <!-- Top Studio Telemetry Strip -->
+    <header class="top-bar">
+      <div class="brand-block">
+        <span class="brand-title">HARMONIC TIDE LAB</span>
+        <span id="stage-badge" class="stage-pill">STAGE 1/6 · CALM BAY TIDE</span>
+      </div>
+      <div class="telemetry-group">
+        <div class="meter-box" title="Coastal Grid Energy Output">
+          <span class="meter-label">GRID</span>
+          <div class="energy-track"><div id="energy-fill" class="energy-fill"></div></div>
+          <span id="energy-text">0 / 112 MW</span>
+        </div>
+        <div class="meter-box" title="Grid Breakers (Storm Surge Shields)">
+          <span class="meter-label">BREAKERS</span>
+          <div id="lives-indicator" class="breakers-box"></div>
+        </div>
+        <div class="meter-box">
+          <span class="meter-label">PTS</span>
+          <span id="score-text" class="score-val">0</span>
+        </div>
+        <div class="audio-controls">
+          <button id="btn-tone" class="ctrl-btn" type="button" title="Toggle live wave synth tone (T)">SYNTH: ON</button>
+          <button id="btn-mute" class="ctrl-btn" type="button" title="Mute all audio (M)">AUDIO: ON</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Live Mathematical Equation & Match Meter -->
+    <section class="eq-bar" aria-label="Live sinusoidal equation">
+      <div class="eq-left">
+        <span id="equation-display" class="eq-formula">y = 1.00 sin(0.75x)</span>
+        <span id="period-badge" class="eq-period">T = 2π/B = 8.38</span>
+        <span id="stage-subtitle" class="eq-subtitle">Match amplitude &amp; period to stabilize the bay turbine</span>
+      </div>
+      <div class="match-group">
+        <div class="match-track"><div id="match-fill" class="match-fill"></div></div>
+        <span id="match-badge" class="match-badge">0% MATCH</span>
+      </div>
+    </section>
+
+    <!-- Retro CRT Oscilloscope Viewport -->
+    <main class="scope-bezel">
+      <div class="scope-screen-wrap">
+        <canvas id="scope-canvas"></canvas>
+        <div class="scope-legend">
+          <span class="legend-item"><span class="legend-swatch swatch-live"></span>LIVE TRACE</span>
+          <span class="legend-item"><span class="legend-swatch swatch-target"></span>TARGET WAVE</span>
+        </div>
+        <div id="mobile-eq-pill" class="mobile-eq-pill">y = 1.00 sin(0.75x) · 0%</div>
+      </div>
+    </main>
+
+    <!-- Four Tactile Analog Rotary Dials -->
+    <section class="console-deck" aria-label="Wave Synthesizer Rotary Dials">
+      <div id="knob-deck" class="knob-deck"></div>
+    </section>
+
+    <!-- Title Overlay (Over Live Animated CRT) -->
+    <div id="title-overlay" class="overlay-backdrop">
+      <div class="crt-card">
+        <div class="crt-eyebrow">COASTAL OCEANOGRAPHY &amp; ACOUSTIC SYNTHESIS</div>
+        <h1 class="crt-heading">HARMONIC TIDE LAB</h1>
+        <p class="crt-desc">
+          Tune the analog oscilloscope to match live ocean tide curves and musical harmonics.
+          Eliminate destructive wave interference to lock in phase and power the coastal grid.
+        </p>
+        <div class="crt-eq-preview">y = A · sin(B(x − C)) + D &nbsp;|&nbsp; T = 2π / B</div>
+        <p id="controls-hint" class="crt-controls-hint">
+          Drag dials or scroll · Keys: Q/A (A), W/S (B), E/D (C), R/F (D)
+        </p>
+        <div id="best-record" class="best-record is-hidden"></div>
+        <button id="btn-start" class="primary-cta" type="button">START TUNING</button>
+      </div>
+    </div>
+
+    <!-- Stage Clear / Victory / Game Over Modal -->
+    <div id="modal-overlay" class="overlay-backdrop is-hidden">
+      <div class="crt-card">
+        <div class="crt-eyebrow">STUDIO TELEMETRY REPORT</div>
+        <h2 id="modal-title" class="crt-heading">PHASE LOCKED</h2>
+        <p id="modal-subtitle" class="crt-desc"></p>
+        <div id="modal-stats" class="modal-stats"></div>
+        <button id="modal-primary-btn" class="primary-cta" type="button">NEXT FREQUENCY →</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

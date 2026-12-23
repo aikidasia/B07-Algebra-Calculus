@@ -1,0 +1,865 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Shadow Transit Surveyor</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: #f6ebd4;
+      --parchment-deep: #ead7b3;
+      --parchment-card: rgba(248, 239, 218, 0.95);
+      --ink: #2b2118;
+      --ink-muted: #5d4a36;
+      --brass: #b8842d;
+      --brass-bright: #d9a441;
+      --brass-dark: #744f16;
+      --indigo: #1f5c8a;
+      --terracotta: #b84a2d;
+      --sage: #3b6e4c;
+      --shadow-ui: 0 10px 28px rgba(34, 22, 10, 0.34);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #2b2118;
+      font-family: 'Spectral', Georgia, serif;
+      color: var(--ink);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      touch-action: none;
+    }
+
+    /* Overlay shell */
+    #ui-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    /* Top HUD strip */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-left: 44px; /* Keep clear of host Play menu corner on phones */
+      transition: opacity 0.25s ease;
+    }
+
+    .top-bar.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--parchment-card);
+      border: 2px solid var(--brass);
+      border-radius: 10px;
+      padding: 6px 14px;
+      box-shadow: 0 4px 14px rgba(34, 22, 10, 0.25);
+      font-size: 15px;
+      line-height: 1.2;
+    }
+
+    .hud-site-badge {
+      font-weight: 700;
+      color: var(--brass-dark);
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      font-size: 13px;
+    }
+
+    .hud-site-name {
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--ink);
+    }
+
+    .hud-right-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-score {
+      font-weight: 700;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .icon-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      border: 2px solid var(--brass);
+      background: linear-gradient(180deg, #faf1de 0%, #e7d1a5 100%);
+      color: var(--ink);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 3px 10px rgba(34, 22, 10, 0.24);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      filter: brightness(1.04);
+    }
+
+    .icon-btn:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .icon-btn.recal-alert {
+      background: linear-gradient(180deg, #f8d49a 0%, #d99438 100%);
+      border-color: #7d470d;
+      color: #2b1806;
+      animation: pulseBrass 1.2s infinite ease-in-out;
+    }
+
+    @keyframes pulseBrass {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(217, 164, 65, 0.65); }
+      50% { box-shadow: 0 0 0 8px rgba(217, 164, 65, 0); }
+    }
+
+    /* Main right-hand Field Notebook panel */
+    .notebook-dock {
+      position: fixed;
+      top: max(64px, calc(env(safe-area-inset-top) + 58px));
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      width: min(364px, 41vw);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .notebook-card {
+      pointer-events: auto;
+      background: linear-gradient(180deg, rgba(250, 242, 224, 0.96) 0%, rgba(238, 221, 187, 0.96) 100%);
+      border: 2.5px solid var(--brass);
+      border-radius: 14px;
+      box-shadow: var(--shadow-ui), inset 0 0 0 2px rgba(255, 250, 236, 0.7);
+      padding: 14px 16px;
+      max-height: 100%;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .notebook-card.hidden {
+      display: none;
+    }
+
+    .step-tracker {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .step-chip {
+      flex: 1;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 6px;
+      border-radius: 6px;
+      border: 1.5px solid rgba(116, 79, 22, 0.35);
+      background: rgba(255, 250, 240, 0.65);
+      color: var(--ink-muted);
+      letter-spacing: 0.02em;
+    }
+
+    .step-chip.active {
+      background: var(--brass);
+      color: #fffaf0;
+      border-color: var(--brass-dark);
+    }
+
+    .step-chip.done {
+      background: rgba(59, 110, 76, 0.16);
+      border-color: var(--sage);
+      color: var(--sage);
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.2;
+    }
+
+    .panel-desc {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.38;
+      color: var(--ink-muted);
+    }
+
+    /* Step 1: Theorem buttons */
+    .theorem-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .theorem-btn {
+      min-height: 62px;
+      padding: 8px 6px;
+      border-radius: 10px;
+      border: 2px solid var(--brass);
+      background: linear-gradient(180deg, #fffaf0 0%, #edd9b1 100%);
+      color: var(--ink);
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .theorem-btn:hover {
+      border-color: var(--indigo);
+      background: linear-gradient(180deg, #fffdf7 0%, #f5e5c2 100%);
+    }
+
+    .theorem-btn:active {
+      transform: scale(0.97);
+    }
+
+    .theorem-code {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--brass-dark);
+      line-height: 1.1;
+    }
+
+    .theorem-sub {
+      font-size: 12px;
+      color: var(--ink-muted);
+      line-height: 1.1;
+    }
+
+    /* Step 2: Proportion builder */
+    .proportion-box {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 10px 8px;
+      background: rgba(255, 251, 242, 0.82);
+      border: 1.5px dashed var(--brass);
+      border-radius: 10px;
+    }
+
+    .fraction {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      min-width: 118px;
+    }
+
+    .frac-bar {
+      width: 100%;
+      height: 2px;
+      background: var(--ink);
+      border-radius: 2px;
+    }
+
+    .frac-equals {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--brass-dark);
+    }
+
+    .frac-fixed {
+      width: 100%;
+      min-height: 36px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: rgba(31, 92, 138, 0.14);
+      border: 1.5px solid var(--indigo);
+      color: var(--indigo);
+      font-weight: 700;
+      font-size: 13px;
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .frac-slot {
+      width: 100%;
+      min-height: 44px;
+      padding: 4px 6px;
+      border-radius: 7px;
+      border: 2px dashed var(--brass);
+      background: #fffdf7;
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      line-height: 1.15;
+    }
+
+    .frac-slot.filled {
+      border-style: solid;
+      border-color: var(--brass-dark);
+      background: linear-gradient(180deg, #fff8e8 0%, #f1ddb2 100%);
+      color: var(--ink);
+    }
+
+    .frac-slot.active-slot {
+      border-color: var(--indigo);
+      box-shadow: 0 0 0 2px rgba(31, 92, 138, 0.25);
+    }
+
+    .tile-bank {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .side-tile {
+      flex: 1 1 46%;
+      min-height: 44px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 2px solid var(--brass);
+      background: linear-gradient(180deg, #fffbf2 0%, #ebd5a8 100%);
+      color: var(--ink);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      line-height: 1.15;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+
+    .side-tile:active {
+      transform: scale(0.97);
+    }
+
+    .side-tile.used {
+      opacity: 0.42;
+      border-style: dashed;
+    }
+
+    /* Step 3: Solve keypad */
+    .locked-eq {
+      text-align: center;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--indigo);
+      background: rgba(31, 92, 138, 0.1);
+      border: 1.5px solid rgba(31, 92, 138, 0.35);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .answer-readout {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #2b2118;
+      color: #f8e5b6;
+      border: 2px solid var(--brass);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 22px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .answer-unit {
+      font-size: 15px;
+      color: #d9a441;
+    }
+
+    .keypad-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .key-btn {
+      min-height: 44px;
+      border-radius: 8px;
+      border: 1.5px solid var(--brass);
+      background: linear-gradient(180deg, #fffbf2 0%, #ead3a4 100%);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .key-btn:active {
+      transform: scale(0.96);
+    }
+
+    .key-btn.key-action {
+      font-size: 14px;
+      background: linear-gradient(180deg, #f3e4c3 0%, #dfc088 100%);
+    }
+
+    /* Primary action CTA */
+    .primary-btn {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 2px solid #264c33;
+      background: linear-gradient(180deg, #4b865f 0%, #315f41 100%);
+      color: #fffaf0;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(24, 48, 32, 0.3);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.06);
+    }
+
+    .primary-btn:active {
+      transform: translateY(1px) scale(0.985);
+    }
+
+    .primary-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .secondary-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .secondary-btn {
+      flex: 1;
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 2px solid var(--brass);
+      background: linear-gradient(180deg, #fffaf0 0%, #e7d1a5 100%);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Feedback banner */
+    .feedback-box {
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      line-height: 1.35;
+      font-weight: 700;
+      display: none;
+    }
+
+    .feedback-box.show {
+      display: block;
+    }
+
+    .feedback-box.warn {
+      background: rgba(184, 74, 45, 0.14);
+      border: 1.5px solid var(--terracotta);
+      color: #7d2914;
+    }
+
+    .feedback-box.ok {
+      background: rgba(59, 110, 76, 0.15);
+      border: 1.5px solid var(--sage);
+      color: #214a2f;
+    }
+
+    /* Title & Summary modals over live scene */
+    .center-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at center, rgba(43, 33, 24, 0.22) 0%, rgba(43, 33, 24, 0.62) 100%);
+      pointer-events: auto;
+    }
+
+    .center-modal.hidden {
+      display: none;
+      pointer-events: none;
+    }
+
+    .crest-card {
+      width: min(500px, 94vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #faf1de 0%, #ead6ae 100%);
+      border: 3px solid var(--brass);
+      border-radius: 16px;
+      box-shadow: 0 18px 46px rgba(22, 14, 6, 0.55), inset 0 0 0 3px rgba(255, 251, 240, 0.72);
+      padding: 24px 26px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .crest-kicker {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--brass-dark);
+    }
+
+    .crest-title {
+      margin: 0;
+      font-size: clamp(28px, 4.4vw, 40px);
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--ink);
+    }
+
+    .crest-copy {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--ink-muted);
+      max-width: 420px;
+    }
+
+    .crest-steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      width: 100%;
+    }
+
+    .crest-step-item {
+      background: rgba(255, 250, 240, 0.75);
+      border: 1.5px solid rgba(184, 132, 45, 0.55);
+      border-radius: 10px;
+      padding: 8px 6px;
+      font-size: 13px;
+      line-height: 1.25;
+      color: var(--ink);
+    }
+
+    .crest-step-item strong {
+      display: block;
+      color: var(--brass-dark);
+      font-size: 14px;
+      margin-bottom: 2px;
+    }
+
+    .ledger-list {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      text-align: left;
+    }
+
+    .ledger-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      border-radius: 9px;
+      background: rgba(255, 250, 240, 0.8);
+      border: 1.5px solid rgba(184, 132, 45, 0.55);
+      font-size: 15px;
+    }
+
+    .ledger-stamp {
+      font-weight: 700;
+      color: var(--terracotta);
+      border: 1.5px solid var(--terracotta);
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-size: 13px;
+      transform: rotate(-2deg);
+    }
+
+    /* Compact phone landscape adjustments (844x390) */
+    @media (max-height: 500px) {
+      #ui-overlay {
+        padding: 6px 10px;
+      }
+      .top-bar {
+        padding-left: 48px;
+      }
+      .hud-pill {
+        padding: 4px 10px;
+        font-size: 14px;
+      }
+      .notebook-dock {
+        top: 52px;
+        right: 10px;
+        bottom: 6px;
+        width: min(320px, 43vw);
+      }
+      .notebook-card {
+        padding: 9px 11px;
+        gap: 6px;
+      }
+      .panel-title {
+        font-size: 16px;
+      }
+      .panel-desc {
+        font-size: 13px;
+      }
+      .theorem-btn {
+        min-height: 50px;
+        padding: 5px 4px;
+      }
+      .theorem-code {
+        font-size: 17px;
+      }
+      .proportion-box {
+        padding: 6px 5px;
+        gap: 6px;
+      }
+      .fraction {
+        min-width: 100px;
+      }
+      .answer-readout {
+        padding: 5px 10px;
+        font-size: 18px;
+      }
+      .crest-card {
+        padding: 14px 18px;
+        gap: 8px;
+      }
+      .crest-title {
+        font-size: 26px;
+      }
+      .crest-copy {
+        font-size: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-overlay">
+    <div id="top-bar" class="top-bar hidden">
+      <div class="hud-pill interactive">
+        <span id="hud-site-badge" class="hud-site-badge">Site 1 / 3</span>
+        <span id="hud-site-name" class="hud-site-name">Sunlit Pagoda</span>
+      </div>
+      <div class="hud-right-group interactive">
+        <button id="btn-recalibrate" class="icon-btn recal-alert" type="button" style="display:none;">
+          Recalibrate Lens
+        </button>
+        <div class="hud-pill">
+          <span class="hud-score" id="hud-score">Score: 0</span>
+        </div>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Audio">
+          Audio: On
+        </button>
+      </div>
+    </div>
+
+    <div class="notebook-dock">
+      <section id="notebook-card" class="notebook-card hidden" aria-label="Surveyor Field Notebook">
+        <div class="step-tracker">
+          <div id="chip-1" class="step-chip active">1. Similarity</div>
+          <div id="chip-2" class="step-chip">2. Ratio</div>
+          <div id="chip-3" class="step-chip">3. Solve</div>
+        </div>
+
+        <h2 id="panel-title" class="panel-title">Verify Triangle Similarity</h2>
+        <p id="panel-desc" class="panel-desc"></p>
+
+        <!-- Step 1 -->
+        <div id="step-1-body">
+          <div class="theorem-grid">
+            <button class="theorem-btn" data-theorem="AA" type="button">
+              <span class="theorem-code">AA</span>
+              <span class="theorem-sub">2 Equal Angles</span>
+            </button>
+            <button class="theorem-btn" data-theorem="SAS" type="button">
+              <span class="theorem-code">SAS</span>
+              <span class="theorem-sub">2 Sides + Angle</span>
+            </button>
+            <button class="theorem-btn" data-theorem="SSS" type="button">
+              <span class="theorem-code">SSS</span>
+              <span class="theorem-sub">3 Side Ratios</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 2 -->
+        <div id="step-2-body" style="display:none; flex-direction:column; gap:8px;">
+          <div class="proportion-box">
+            <div class="fraction">
+              <div id="unknown-label" class="frac-fixed">Pagoda Height (h)</div>
+              <div class="frac-bar"></div>
+              <button id="slot-0" class="frac-slot active-slot" data-slot="0" type="button">Tap a side</button>
+            </div>
+            <span class="frac-equals">=</span>
+            <div class="fraction">
+              <button id="slot-1" class="frac-slot" data-slot="1" type="button">Tap a side</button>
+              <div class="frac-bar"></div>
+              <button id="slot-2" class="frac-slot" data-slot="2" type="button">Tap a side</button>
+            </div>
+          </div>
+
+          <div id="tile-bank" class="tile-bank"></div>
+
+          <div class="secondary-row">
+            <button id="btn-clear-slots" class="secondary-btn" type="button">Reset Slots</button>
+            <button id="btn-check-ratio" class="primary-btn" type="button" style="flex:1.5;">Check Ratio</button>
+          </div>
+        </div>
+
+        <!-- Step 3 -->
+        <div id="step-3-body" style="display:none; flex-direction:column; gap:8px;">
+          <div id="locked-eq" class="locked-eq">h / 2 = 27 / 3</div>
+          <div class="answer-readout">
+            <span id="answer-value">—</span>
+            <span id="answer-unit" class="answer-unit">meters</span>
+          </div>
+          <div class="keypad-grid" id="keypad-grid">
+            <button class="key-btn" data-key="1" type="button">1</button>
+            <button class="key-btn" data-key="2" type="button">2</button>
+            <button class="key-btn" data-key="3" type="button">3</button>
+            <button class="key-btn key-action" data-key="back" type="button">⌫</button>
+            <button class="key-btn" data-key="4" type="button">4</button>
+            <button class="key-btn" data-key="5" type="button">5</button>
+            <button class="key-btn" data-key="6" type="button">6</button>
+            <button class="key-btn key-action" data-key="clear" type="button">Clr</button>
+            <button class="key-btn" data-key="7" type="button">7</button>
+            <button class="key-btn" data-key="8" type="button">8</button>
+            <button class="key-btn" data-key="9" type="button">9</button>
+            <button class="key-btn" data-key="0" type="button">0</button>
+          </div>
+          <button id="btn-submit-answer" class="primary-btn" type="button">Log Measurement</button>
+        </div>
+
+        <!-- Stage Complete -->
+        <div id="step-complete-body" style="display:none; flex-direction:column; gap:8px;">
+          <button id="btn-next-stage" class="primary-btn" type="button">Next Landmark →</button>
+        </div>
+
+        <div id="feedback-box" class="feedback-box"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Title Modal -->
+  <div id="title-modal" class="center-modal">
+    <div class="crest-card">
+      <span class="crest-kicker">Royal Cartographic Expedition</span>
+      <h1 class="crest-title">Shadow Transit Surveyor</h1>
+      <p class="crest-copy">
+        Measure towering pagodas, deep canyons, and coastal lighthouses without climbing a single stone—using your brass optical transit and similar right triangles.
+      </p>
+      <div class="crest-steps">
+        <div class="crest-step-item"><strong>1. Verify</strong>Prove AA, SAS, or SSS similarity</div>
+        <div class="crest-step-item"><strong>2. Align</strong>Match corresponding sides in order</div>
+        <div class="crest-step-item"><strong>3. Solve</strong>Compute the hidden height or span</div>
+      </div>
+      <button id="btn-start" class="primary-btn" type="button" disabled>Loading Instruments…</button>
+    </div>
+  </div>
+
+  <!-- Summary Modal -->
+  <div id="summary-modal" class="center-modal hidden">
+    <div class="crest-card">
+      <span class="crest-kicker">Expedition Ledger Complete</span>
+      <h2 class="crest-title" id="summary-rank">Master Cartographer</h2>
+      <p class="crest-copy" id="summary-subtitle">All three heritage landmarks verified and stamped in the archive.</p>
+      <div id="ledger-list" class="ledger-list"></div>
+      <div style="display:flex; gap:14px; font-weight:700; font-size:16px; color:var(--brass-dark);">
+        <span id="summary-score">Score: 0</span>
+        <span>·</span>
+        <span id="summary-best">Best: 0</span>
+      </div>
+      <button id="btn-replay" class="primary-btn" type="button">Survey Again</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Telemetry Curve Inspector</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="telemetry-canvas" aria-label="Spacecraft telemetry scatter and residual monitors"></canvas>
+
+  <div id="hud-shell" class="hud-shell">
+    <!-- TOP MISSION BAR -->
+    <header id="top-bar" class="top-bar hidden">
+      <div class="mission-id-group">
+        <img src="assets/sprites/spacecraft_emblem.png" alt="" class="hud-emblem">
+        <div class="mission-titles">
+          <div class="mission-code-row">
+            <span id="mission-code" class="mission-code">TLM-01</span>
+            <span id="mission-progress" class="mission-progress">MISSION 1 / 6</span>
+          </div>
+          <div id="mission-title" class="mission-title">Orbital Drift Calibration</div>
+        </div>
+      </div>
+
+      <div class="hud-stats-group">
+        <div class="stat-pill" title="Console Integrity">
+          <span class="stat-label">INTEGRITY</span>
+          <span id="hud-lives" class="stat-value lives-pips">●●●</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">STREAK</span>
+          <span id="hud-streak" class="stat-value accent-mint">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">SCORE</span>
+          <span id="hud-score" class="stat-value accent-cyan">0</span>
+        </div>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle audio">
+          <span id="mute-label">SFX ON</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- DEDICATED NON-OVERLAPPING TELEMETRY TICKER -->
+    <div id="ticker-strip" class="ticker-strip hidden">
+      <div id="feedback-toast" class="feedback-toast" role="status" aria-live="polite"></div>
+    </div>
+
+    <!-- MIDDLE TRANSPARENT STAGE FOR DUAL MONITORS -->
+    <main id="monitor-stage" class="monitor-stage">
+
+      <!-- Alien Slope-Feeding Mini-Challenge Card (floats over right monitor so left scatter plot stays clear!) -->
+      <section id="alien-card" class="alien-card hidden" aria-label="Alien slope feeding challenge">
+        <div class="alien-card-header">
+          <span class="alien-badge">GREMLIN SCRAMBLE!</span>
+          <span id="alien-reason" class="alien-reason">Model mismatch summoned Zorp!</span>
+        </div>
+        <p class="alien-prompt">
+          Feed Zorp the slope between <strong id="slope-p1">P1(2, 6)</strong> and <strong id="slope-p2">P2(6, 14)</strong> to restore telemetry!
+        </p>
+        <div class="slope-formula">
+          <span>m = (y₂ − y₁) / (x₂ − x₁)</span>
+          <span id="slope-hint" class="slope-hint hidden"></span>
+        </div>
+        <div id="slope-choices" class="slope-choices"></div>
+        <form id="slope-form" class="slope-form" autocomplete="off">
+          <input id="slope-input" class="slope-input" type="text" inputmode="decimal" placeholder="Or type slope..." aria-label="Enter slope value">
+          <button id="btn-feed-slope" class="btn-feed" type="submit">FEED ZORP</button>
+        </form>
+      </section>
+    </main>
+
+    <!-- BOTTOM CONTROL DOCK -->
+    <footer id="control-dock" class="control-dock hidden">
+      <!-- Model selector -->
+      <div class="dock-section model-selector" role="group" aria-label="Candidate regression models">
+        <span class="dock-caption">CANDIDATE MODEL</span>
+        <div class="model-btn-row">
+          <button class="model-btn" data-model="linear" type="button">
+            <span class="key-tag">1</span>
+            <span class="model-name">LINEAR</span>
+            <span class="reject-stamp hidden">REJECTED</span>
+          </button>
+          <button class="model-btn" data-model="quadratic" type="button">
+            <span class="key-tag">2</span>
+            <span class="model-name">QUADRATIC</span>
+            <span class="reject-stamp hidden">REJECTED</span>
+          </button>
+          <button class="model-btn" data-model="exponential" type="button">
+            <span class="key-tag">3</span>
+            <span class="model-name">EXPONENTIAL</span>
+            <span class="reject-stamp hidden">REJECTED</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Telemetry Metrics & Correlation Meters -->
+      <div class="dock-section metrics-panel">
+        <div class="equation-row">
+          <span class="metric-tag">EQ</span>
+          <span id="readout-equation" class="readout-equation">y = 3.40x + 12.00</span>
+        </div>
+        <div class="meters-row">
+          <div class="meter-box">
+            <div class="meter-head">
+              <span>R² FIT</span>
+              <span id="readout-r2" class="meter-num">0.98</span>
+            </div>
+            <div class="meter-track"><div id="bar-r2" class="meter-fill cyan"></div></div>
+          </div>
+          <div class="meter-box">
+            <div class="meter-head">
+              <span>CORR r</span>
+              <span id="readout-r" class="meter-num">+0.99</span>
+            </div>
+            <div class="meter-track"><div id="bar-r" class="meter-fill mint"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Diagnostic Actions -->
+      <div class="dock-section action-panel">
+        <button id="btn-reject" class="action-btn reject" type="button">
+          <span class="action-title">REJECT MODEL</span>
+          <span class="action-sub">Curved Residuals</span>
+        </button>
+        <button id="btn-validate" class="action-btn validate" type="button">
+          <span class="action-title">VALIDATE MODEL</span>
+          <span class="action-sub">Random Residuals</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- TITLE OVERLAY (floats cleanly over live animated dual monitors) -->
+  <div id="title-overlay" class="modal-overlay">
+    <div class="title-card">
+      <div class="title-top">
+        <img src="assets/sprites/spacecraft_emblem.png" alt="Orbital Probe" class="title-emblem">
+        <div class="title-kicker">ORBITAL FLIGHT-DATA DIAGNOSTICS</div>
+        <h1 class="game-title">TELEMETRY CURVE INSPECTOR</h1>
+        <p class="title-desc">
+          Compare live sensor scatter clouds against their residual plots. Validate models with random scatter around zero—and reject telltale U-shaped residual curves before Zorp scrambles the console!
+        </p>
+      </div>
+
+      <div class="title-legend">
+        <div class="legend-item good">
+          <span class="legend-dot"></span>
+          <div>
+            <strong>RANDOM SCATTER = VALIDATE</strong>
+            <span>Residuals bounce evenly around 0</span>
+          </div>
+        </div>
+        <div class="legend-item warn">
+          <span class="legend-dot"></span>
+          <div>
+            <strong>U-CURVE PATTERN = REJECT</strong>
+            <span>Model mismatch! Switch curves or feed Zorp the slope</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="title-actions">
+        <button id="btn-start" class="primary-cta" type="button">LAUNCH DIAGNOSTICS</button>
+        <div id="title-best-score" class="best-score-note"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MISSION COMPLETE / GAME OVER OVERLAY -->
+  <div id="gameover-overlay" class="modal-overlay hidden">
+    <div class="debrief-card">
+      <div id="debrief-kicker" class="title-kicker">TELEMETRY LOG COMPLETE</div>
+      <h2 id="debrief-heading" class="debrief-heading">ALL SENSORS CALIBRATED</h2>
+      <div id="debrief-rank" class="debrief-rank">CHIEF FLIGHT STATISTICIAN</div>
+
+      <div class="debrief-grid">
+        <div class="debrief-stat">
+          <span class="d-label">FINAL SCORE</span>
+          <span id="final-score" class="d-val accent-cyan">0</span>
+        </div>
+        <div class="debrief-stat">
+          <span class="d-label">BEST SCORE</span>
+          <span id="final-best" class="d-val accent-mint">0</span>
+        </div>
+        <div class="debrief-stat">
+          <span class="d-label">MODELS VALIDATED</span>
+          <span id="final-validated" class="d-val">0 / 6</span>
+        </div>
+        <div class="debrief-stat">
+          <span class="d-label">GREMLINS FED</span>
+          <span id="final-aliens" class="d-val">0</span>
+        </div>
+      </div>
+
+      <button id="btn-replay" class="primary-cta" type="button">NEW MISSION SHIFT</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

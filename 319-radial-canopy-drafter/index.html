@@ -1,0 +1,1157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Radial Canopy Drafter</title>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #07101c;
+      --panel-bg: #0c192b;
+      --panel-elev: #11223a;
+      --border: rgba(56, 189, 248, 0.28);
+      --border-strong: rgba(56, 189, 248, 0.55);
+      --accent-cyan: #38bdf8;
+      --accent-amber: #fbbf24;
+      --accent-green: #34d399;
+      --accent-red: #f87171;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', system-ui, sans-serif;
+      user-select: none;
+    }
+
+    #app {
+      display: flex;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    /* Left Aerial Stadium Viewport */
+    .viewport-stage {
+      position: relative;
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    #stadium-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Top-left floating HUD strip on canvas */
+    .canvas-hud {
+      position: absolute;
+      top: max(12px, env(safe-area-inset-top));
+      left: max(16px, env(safe-area-inset-left));
+      right: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(9, 19, 34, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    .hud-pill .lbl {
+      color: var(--text-muted);
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+
+    .hud-pill .val {
+      font-family: 'SpaceMono', monospace;
+      font-weight: 700;
+      color: var(--accent-cyan);
+    }
+
+    .hud-pill.danger .val {
+      color: var(--accent-red);
+    }
+
+    .mute-btn {
+      pointer-events: auto;
+      background: rgba(9, 19, 34, 0.9);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 10px;
+      min-height: 36px;
+      min-width: 68px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .mute-btn:hover, .mute-btn:focus-visible {
+      border-color: var(--accent-cyan);
+      background: var(--panel-elev);
+      outline: none;
+    }
+
+    /* Right Architectural Drafting Console */
+    .drafting-console {
+      width: clamp(320px, 38vw, 420px);
+      flex: 0 0 auto;
+      height: 100%;
+      background: var(--panel-bg);
+      border-left: 1px solid var(--border-strong);
+      display: flex;
+      flex-direction: column;
+      padding: 10px 13px;
+      gap: 7px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      z-index: 5;
+    }
+
+    .drafting-console.dimmed {
+      opacity: 0.35;
+      pointer-events: none;
+    }
+
+    /* Order Ticket Card */
+    .order-ticket {
+      background: linear-gradient(180deg, #132640 0%, #0f1f36 100%);
+      border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--accent-amber);
+      border-radius: 8px;
+      padding: 9px 11px;
+    }
+
+    .ticket-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .ticket-code {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-amber);
+      letter-spacing: 0.08em;
+    }
+
+    .ticket-client {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-align: right;
+    }
+
+    .ticket-title {
+      margin: 2px 0 6px 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #ffffff;
+    }
+
+    .ticket-specs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .spec-box {
+      background: rgba(7, 16, 28, 0.7);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 5px;
+      padding: 4px 6px;
+    }
+
+    .spec-box .k {
+      display: block;
+      font-size: 10px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .spec-box .v {
+      display: block;
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent-cyan);
+    }
+
+    .spec-box.budget .v {
+      color: var(--accent-amber);
+    }
+
+    .ticket-scope-row {
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #e2e8f0;
+      background: rgba(56, 189, 248, 0.1);
+      border-radius: 4px;
+      padding: 4px 7px;
+    }
+
+    .ticket-scope-row strong {
+      color: var(--accent-cyan);
+      font-weight: 700;
+    }
+
+    /* Geometry Calibrator Section */
+    .console-card {
+      background: var(--panel-elev);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #cbd5e1;
+    }
+
+    .unit-toggle-btn {
+      background: #091424;
+      border: 1px solid var(--accent-amber);
+      border-radius: 6px;
+      padding: 4px 10px;
+      min-height: 32px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--text-main);
+    }
+
+    .unit-toggle-btn .unit-active {
+      color: var(--accent-amber);
+    }
+
+    .unit-toggle-btn .unit-dim {
+      color: #64748b;
+    }
+
+    .unit-toggle-btn .unit-sep {
+      color: #475569;
+    }
+
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .control-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+
+    .control-val {
+      font-family: 'SpaceMono', monospace;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--accent-cyan);
+    }
+
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .step-btn {
+      width: 34px;
+      height: 34px;
+      flex: 0 0 34px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #091424;
+      color: var(--text-main);
+      font-family: 'SpaceMono', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .step-btn:hover, .step-btn:active {
+      border-color: var(--accent-cyan);
+      background: #162c49;
+    }
+
+    input[type="range"] {
+      flex: 1 1 auto;
+      accent-color: var(--accent-cyan);
+      height: 6px;
+      cursor: pointer;
+    }
+
+    .conversion-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: #fde68a;
+      background: rgba(251, 191, 36, 0.1);
+      border: 1px solid rgba(251, 191, 36, 0.25);
+      border-radius: 4px;
+      padding: 3px 7px;
+      text-align: center;
+    }
+
+    .budget-meter {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .budget-track {
+      width: 100%;
+      height: 6px;
+      background: #07101c;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .budget-fill {
+      height: 100%;
+      width: 50%;
+      background: var(--accent-green);
+      transition: width 0.12s ease, background 0.12s ease;
+    }
+
+    .budget-fill.over {
+      background: var(--accent-red);
+    }
+
+    .budget-text {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--accent-green);
+    }
+
+    .budget-text.over {
+      color: var(--accent-red);
+      font-weight: 700;
+    }
+
+    /* Structural Spec Calculation Inputs */
+    .spec-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .spec-field[hidden] {
+      display: none;
+    }
+
+    .spec-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .spec-label-row .arc-tag {
+      color: var(--accent-amber);
+    }
+
+    .spec-label-row .sector-tag {
+      color: var(--accent-cyan);
+    }
+
+    .spec-label-row .formula-mini {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .spec-input-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .spec-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 36px;
+      background: #07101c;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 0 10px;
+      color: #ffffff;
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+      font-weight: 700;
+      outline: none;
+    }
+
+    .spec-input:focus {
+      border-color: var(--accent-amber);
+    }
+
+    .spec-unit {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--text-muted);
+      min-width: 24px;
+    }
+
+    .bid-chips {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+    }
+
+    .bid-chip {
+      background: #091424;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 5px;
+      padding: 5px 3px;
+      min-height: 32px;
+      color: #e2e8f0;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.12s ease;
+    }
+
+    .bid-chip:hover {
+      border-color: var(--accent-cyan);
+      background: #142a46;
+    }
+
+    .bid-chip.selected {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--accent-cyan);
+      color: #ffffff;
+    }
+
+    .formula-toggle-btn {
+      background: transparent;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 4px;
+      color: var(--text-muted);
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      padding: 2px 7px;
+      cursor: pointer;
+    }
+
+    .formula-drawer {
+      background: #07101c;
+      border: 1px dashed var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+
+    .formula-drawer[hidden] {
+      display: none;
+    }
+
+    /* Feedback Banner */
+    .feedback-box {
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-size: 12px;
+      line-height: 1.35;
+      border: 1px solid var(--border);
+    }
+
+    .feedback-box[hidden] {
+      display: none;
+    }
+
+    .feedback-box .fb-title {
+      font-weight: 700;
+      font-size: 12px;
+      margin-bottom: 2px;
+    }
+
+    .feedback-box.status-success {
+      background: rgba(6, 78, 59, 0.55);
+      border-color: var(--accent-green);
+      color: #d1fae5;
+    }
+
+    .feedback-box.status-roof_gap {
+      background: rgba(127, 29, 29, 0.65);
+      border-color: var(--accent-red);
+      color: #fee2e2;
+    }
+
+    .feedback-box.status-budget_warning,
+    .feedback-box.status-geometry_mismatch {
+      background: rgba(120, 53, 15, 0.55);
+      border-color: var(--accent-amber);
+      color: #fef3c7;
+    }
+
+    /* Primary Submit Button */
+    .submit-btn {
+      margin-top: auto;
+      width: 100%;
+      min-height: 46px;
+      border-radius: 8px;
+      border: 1px solid #7dd3fc;
+      background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+      color: #ffffff;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(2, 132, 199, 0.35);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .submit-btn:hover {
+      filter: brightness(1.1);
+    }
+
+    .submit-btn:active {
+      transform: translateY(1px);
+    }
+
+    .submit-btn.ready-next {
+      border-color: #6ee7b7;
+      background: linear-gradient(180deg, #059669 0%, #047857 100%);
+      box-shadow: 0 6px 18px rgba(5, 150, 105, 0.4);
+    }
+
+    /* Title & End Overlays over live animated stadium */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(6, 13, 24, 0.62);
+      backdrop-filter: blur(3px);
+    }
+
+    .overlay[hidden] {
+      display: none;
+    }
+
+    .overlay-card {
+      width: min(520px, 94vw);
+      background: linear-gradient(180deg, rgba(14, 28, 48, 0.96) 0%, rgba(9, 18, 32, 0.98) 100%);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 24px 26px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      text-align: center;
+    }
+
+    .eyebrow {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--accent-amber);
+      margin-bottom: 6px;
+    }
+
+    .overlay-card h1 {
+      margin: 0;
+      font-size: clamp(26px, 4vw, 38px);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+      text-shadow: 0 2px 12px rgba(56, 189, 248, 0.35);
+    }
+
+    .overlay-sub {
+      margin: 8px 0 16px 0;
+      font-size: 14px;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+      text-align: left;
+    }
+
+    .feature-item {
+      background: rgba(7, 16, 28, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 9px;
+      font-size: 12px;
+      line-height: 1.35;
+      color: #cbd5e1;
+    }
+
+    .feature-item strong {
+      display: block;
+      color: var(--accent-cyan);
+      font-size: 11px;
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+
+    .title-best {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--accent-green);
+      margin-bottom: 14px;
+    }
+
+    .cta-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 220px;
+      min-height: 50px;
+      padding: 0 28px;
+      border-radius: 8px;
+      border: 1px solid #7dd3fc;
+      background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
+      color: #ffffff;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(14, 165, 233, 0.42);
+    }
+
+    .cta-primary:hover {
+      filter: brightness(1.1);
+    }
+
+    /* End Screen Stats */
+    .end-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      margin-bottom: 8px;
+    }
+
+    .end-badge.win {
+      background: rgba(52, 211, 153, 0.18);
+      border: 1px solid var(--accent-green);
+      color: #6ee7b7;
+    }
+
+    .end-badge.fail {
+      background: rgba(248, 113, 113, 0.18);
+      border: 1px solid var(--accent-red);
+      color: #fca5a5;
+    }
+
+    .rank-circle {
+      width: 64px;
+      height: 64px;
+      margin: 10px auto 14px;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.14);
+      border: 2px solid var(--accent-amber);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'SpaceMono', monospace;
+      font-size: 30px;
+      font-weight: 700;
+      color: var(--accent-amber);
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .summary-cell {
+      background: rgba(7, 16, 28, 0.78);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 6px;
+    }
+
+    .summary-cell .sk {
+      display: block;
+      font-size: 10px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .summary-cell .sv {
+      display: block;
+      font-family: 'SpaceMono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: #ffffff;
+      margin-top: 2px;
+    }
+
+    .drafting-console[hidden],
+    .canvas-hud[hidden] {
+      display: none !important;
+    }
+
+    .console-body-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+
+    /* Compact Landscape Phone (e.g. 844x390) */
+    @media (max-height: 460px) {
+      .canvas-hud {
+        top: 6px;
+        left: 8px;
+        right: 8px;
+        gap: 4px;
+      }
+      .hud-pill {
+        padding: 3px 7px;
+        font-size: 11px;
+      }
+      .hud-pill .lbl {
+        font-size: 10px;
+      }
+      .mute-btn {
+        min-height: 28px;
+        min-width: 58px;
+        padding: 3px 7px;
+        font-size: 10px;
+      }
+      .drafting-console {
+        width: clamp(430px, 58vw, 520px);
+        padding: 6px 8px;
+        gap: 5px;
+        overflow: hidden;
+      }
+      .order-ticket {
+        padding: 5px 8px;
+      }
+      .ticket-title {
+        font-size: 13px;
+        margin: 1px 0 3px 0;
+      }
+      .spec-box {
+        padding: 2px 5px;
+      }
+      .spec-box .k {
+        font-size: 9px;
+      }
+      .spec-box .v {
+        font-size: 11px;
+      }
+      .ticket-scope-row {
+        margin-top: 3px;
+        padding: 2px 6px;
+        font-size: 11px;
+      }
+      .console-body-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        align-items: stretch;
+      }
+      .console-card {
+        padding: 5px 7px;
+        gap: 4px;
+      }
+      .card-title {
+        font-size: 10px;
+      }
+      .unit-toggle-btn {
+        min-height: 24px;
+        padding: 2px 6px;
+        font-size: 10px;
+      }
+      .control-top {
+        font-size: 11px;
+      }
+      .control-val {
+        font-size: 11px;
+      }
+      .step-btn {
+        width: 24px;
+        height: 24px;
+        flex: 0 0 24px;
+        font-size: 13px;
+      }
+      .conversion-pill {
+        font-size: 9px;
+        padding: 2px 4px;
+      }
+      .budget-text {
+        font-size: 9px;
+      }
+      .spec-label-row {
+        font-size: 10px;
+      }
+      .spec-label-row .formula-mini {
+        display: none;
+      }
+      .spec-input {
+        height: 28px;
+        font-size: 12px;
+        padding: 0 6px;
+      }
+      .bid-chips {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 3px;
+      }
+      .bid-chip {
+        min-height: 24px;
+        padding: 2px;
+        font-size: 10px;
+      }
+      .feedback-box {
+        padding: 4px 7px;
+        font-size: 10px;
+      }
+      .submit-btn {
+        min-height: 34px;
+        font-size: 12px;
+      }
+      .overlay-card {
+        padding: 12px 16px;
+      }
+      .overlay-card h1 {
+        font-size: 24px;
+      }
+      .overlay-sub {
+        margin: 4px 0 8px 0;
+        font-size: 12px;
+      }
+      .feature-grid {
+        margin-bottom: 10px;
+      }
+      .feature-item {
+        padding: 5px 7px;
+        font-size: 11px;
+      }
+      .cta-primary {
+        min-height: 40px;
+        font-size: 14px;
+      }
+    }
+
+    /* Portrait Phone Layout (e.g. 390x844) */
+    @media (max-width: 680px) and (orientation: portrait) {
+      #app {
+        flex-direction: column;
+      }
+      .viewport-stage {
+        height: 40dvh;
+        flex: 0 0 40dvh;
+      }
+      .drafting-console {
+        width: 100%;
+        height: 60dvh;
+        flex: 1 1 60dvh;
+        border-left: none;
+        border-top: 1px solid var(--border-strong);
+        padding: 10px 12px;
+      }
+      .feature-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <main class="viewport-stage">
+      <canvas id="stadium-canvas" aria-label="Aerial Circular Stadium Blueprint"></canvas>
+
+      <header class="canvas-hud" hidden>
+        <div class="hud-group">
+          <div class="hud-pill"><span class="lbl">Order</span><span id="hud-order" class="val">1/8</span></div>
+          <div class="hud-pill"><span class="lbl">Score</span><span id="hud-score" class="val">0</span></div>
+          <div class="hud-pill"><span class="lbl">Integrity</span><span id="hud-integrity" class="val">5/5</span></div>
+        </div>
+        <button id="mute-btn" class="mute-btn" type="button" aria-label="Toggle Sound">SFX ON</button>
+      </header>
+    </main>
+
+    <aside id="drafting-console" class="drafting-console" hidden aria-label="Architectural Drafting Console">
+      <!-- Client Order Ticket -->
+      <section class="order-ticket">
+        <div class="ticket-top">
+          <span id="ticket-code" class="ticket-code">ORD-101</span>
+          <span id="ticket-client" class="ticket-client">Metro Bowl Authority</span>
+        </div>
+        <h2 id="ticket-title" class="ticket-title">North Concourse Railing</h2>
+        <div class="ticket-specs">
+          <div class="spec-box">
+            <span class="k">Target r</span>
+            <span id="ticket-radius" class="v">40 m</span>
+          </div>
+          <div class="spec-box">
+            <span class="k">Target θ</span>
+            <span id="ticket-angle" class="v">90°</span>
+          </div>
+          <div class="spec-box budget">
+            <span class="k">Budget Cap</span>
+            <span id="ticket-budget" class="v">Max 95°</span>
+          </div>
+        </div>
+        <div class="ticket-scope-row">
+          <span>Order:</span>
+          <strong id="ticket-scope">Outer-Wall Railing (Arc Length s)</strong>
+        </div>
+      </section>
+
+      <div class="console-body-grid">
+      <!-- Geometry Calibrator -->
+      <section class="console-card">
+        <div class="card-header">
+          <span class="card-title">1. Calibrate Wedge</span>
+          <button id="unit-toggle-btn" class="unit-toggle-btn" type="button" title="Toggle Degrees / Radians">
+            <span class="unit-active">DEG</span><span class="unit-sep">/</span><span class="unit-dim">RAD</span>
+          </button>
+        </div>
+
+        <div class="control-row">
+          <div class="control-top">
+            <span>Radius (r)</span>
+            <span id="radius-value" class="control-val">30 m</span>
+          </div>
+          <div class="slider-wrap">
+            <button id="radius-dec" class="step-btn" type="button" aria-label="Decrease radius">−</button>
+            <input id="radius-slider" type="range" min="20" max="60" step="2" value="30" aria-label="Radius in meters">
+            <button id="radius-inc" class="step-btn" type="button" aria-label="Increase radius">+</button>
+          </div>
+        </div>
+
+        <div class="control-row">
+          <div class="control-top">
+            <span>Central Angle (θ)</span>
+            <span id="angle-value" class="control-val">60°</span>
+          </div>
+          <div class="slider-wrap">
+            <button id="angle-dec" class="step-btn" type="button" aria-label="Decrease angle">−</button>
+            <input id="angle-slider" type="range" min="15" max="210" step="5" value="60" aria-label="Central angle">
+            <button id="angle-inc" class="step-btn" type="button" aria-label="Increase angle">+</button>
+          </div>
+        </div>
+
+        <div id="conversion-pill" class="conversion-pill">60° × π/180 = 1.05 rad</div>
+
+        <div class="budget-meter">
+          <div class="budget-track"><div id="budget-bar-fill" class="budget-fill"></div></div>
+          <span id="budget-status-text" class="budget-text">Within Budget</span>
+        </div>
+      </section>
+
+      <!-- Structural Spec Calculation -->
+      <section class="console-card">
+        <div class="card-header">
+          <span class="card-title">2. Submit Structural Spec</span>
+          <button id="formula-toggle-btn" class="formula-toggle-btn" type="button">? Formulas</button>
+        </div>
+
+        <div id="formula-drawer" class="formula-drawer" hidden>
+          <div>• Radians: <strong>θ_rad = θ° × π / 180</strong></div>
+          <div>• Railing (Arc Length): <strong>s = r · θ_rad</strong> (m)</div>
+          <div>• Roof Shade (Sector Area): <strong>A = ½ · r² · θ_rad</strong> (m²)</div>
+        </div>
+
+        <div id="arc-field-group" class="spec-field">
+          <div class="spec-label-row">
+            <span class="arc-tag">Outer Railing — Arc Length (s)</span>
+            <span class="formula-mini">s = r · θ_rad</span>
+          </div>
+          <div class="spec-input-row">
+            <input id="arc-input" class="spec-input" type="number" step="0.1" inputmode="decimal" placeholder="Enter arc length...">
+            <span class="spec-unit">m</span>
+          </div>
+          <div id="arc-chips" class="bid-chips"></div>
+        </div>
+
+        <div id="sector-field-group" class="spec-field">
+          <div class="spec-label-row">
+            <span class="sector-tag">Roof Shading — Sector Area (A)</span>
+            <span class="formula-mini">A = ½ · r² · θ_rad</span>
+          </div>
+          <div class="spec-input-row">
+            <input id="sector-input" class="spec-input" type="number" step="0.1" inputmode="decimal" placeholder="Enter sector area...">
+            <span class="spec-unit">m²</span>
+          </div>
+          <div id="sector-chips" class="bid-chips"></div>
+        </div>
+      </section>
+      </div>
+
+      <!-- Diagnostic Feedback -->
+      <div id="feedback-box" class="feedback-box" hidden>
+        <div id="feedback-title" class="fb-title"></div>
+        <div id="feedback-detail"></div>
+      </div>
+
+      <button id="submit-btn" class="submit-btn" type="button">SUBMIT BLUEPRINT</button>
+    </aside>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="overlay">
+    <div class="overlay-card">
+      <div class="eyebrow">CIRCULAR STADIUM STRUCTURAL PLANNER</div>
+      <h1>RADIAL CANOPY DRAFTER</h1>
+      <p class="overlay-sub">
+        Draft precision curved outer-wall railings and translucent roof shading wedges across 8 architectural orders.
+      </p>
+      <div class="feature-grid">
+        <div class="feature-item">
+          <strong>DEG ↔ RAD</strong>
+          Switch angle units instantly using θ × π/180.
+        </div>
+        <div class="feature-item">
+          <strong>Arc vs Sector</strong>
+          Confusing s (m) with A (m²) causes roof gaps &amp; drafts.
+        </div>
+        <div class="feature-item">
+          <strong>Budget Cap</strong>
+          Exceeding the angle limit incurs −15 pts per degree.
+        </div>
+      </div>
+      <div id="title-best" class="title-best" hidden></div>
+      <button id="start-btn" class="cta-primary" type="button">START DRAFTING</button>
+    </div>
+  </div>
+
+  <!-- Victory / Game Over Summary Overlay -->
+  <div id="end-overlay" class="overlay" hidden>
+    <div class="overlay-card">
+      <div id="end-badge" class="end-badge win">COMMISSION COMPLETE</div>
+      <h1 id="end-title">STADIUM CANOPY ILLUMINATED</h1>
+      <p id="end-subtitle" class="overlay-sub"></p>
+      <div id="end-rank" class="rank-circle">S</div>
+      <div class="summary-grid">
+        <div class="summary-cell"><span class="sk">Score</span><span id="end-score" class="sv">0</span></div>
+        <div class="summary-cell"><span class="sk">Best</span><span id="end-best" class="sv">0</span></div>
+        <div class="summary-cell"><span class="sk">Orders</span><span id="end-orders" class="sv">8/8</span></div>
+        <div class="summary-cell"><span class="sk">Perfect</span><span id="end-perfect" class="sv">0</span></div>
+        <div class="summary-cell"><span class="sk">Penalties</span><span id="end-penalties" class="sv">0 pts</span></div>
+        <div class="summary-cell"><span class="sk">Lights</span><span id="end-lights" class="sv">0/16</span></div>
+      </div>
+      <button id="restart-btn" class="cta-primary" type="button">NEW COMMISSION</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Apex Glass Architect</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Apex Glass Architect Geodesic Dome Canvas"></canvas>
+
+  <!-- Title Overlay (over live animated geodesic dome) -->
+  <div id="title-overlay" class="overlay overlay--title" role="dialog" aria-modal="true" aria-labelledby="title-heading">
+    <div class="title-card">
+      <div class="title-eyebrow">EXACT-RATIO TRUSS LOCK • GEOMETRY STUDIO</div>
+      <h1 id="title-heading" class="title-heading">APEX GLASS ARCHITECT</h1>
+      <p class="title-subtitle">
+        Cut precision triangular glass panels with exact radical ratios
+        (<span class="math-inline">1 : 1 : √2</span> &amp; <span class="math-inline">1 : √3 : 2</span>)
+        so every facet locks seamlessly at the apex.
+      </p>
+      <div class="title-ratios-preview">
+        <div class="ratio-chip">
+          <span class="ratio-chip__angle">45°-45°-90°</span>
+          <span class="ratio-chip__val">x : x : x√2</span>
+        </div>
+        <div class="ratio-chip">
+          <span class="ratio-chip__angle">30°-60°-90°</span>
+          <span class="ratio-chip__val">x : x√3 : 2x</span>
+        </div>
+      </div>
+      <div class="title-actions">
+        <button id="btn-start" class="btn-primary btn-start" type="button">START BLUEPRINT</button>
+      </div>
+      <div id="title-best-row" class="title-best-row" hidden>
+        <span>BEST SCORE: <strong id="title-best-score">0</strong></span>
+        <span>•</span>
+        <span>PRISTINE TIERS: <strong id="title-pristine-count">0</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Gameplay HUD & Exact-Ratio Radical Stamp Workbench -->
+  <div id="hud-root" class="hud-root" hidden>
+    <!-- Top HUD Bar -->
+    <header class="hud-top">
+      <div class="hud-cluster hud-cluster--left">
+        <div class="hud-pill hud-tier">
+          <span class="hud-label">TIER</span>
+          <span id="hud-tier-name" class="hud-value hud-value--gold">1 • BASE RING</span>
+        </div>
+        <div class="hud-pill hud-progress">
+          <span class="hud-label">PANELS</span>
+          <span id="hud-panel-count" class="hud-value">0 / 20</span>
+        </div>
+      </div>
+
+      <div class="hud-cluster hud-cluster--center">
+        <div class="hud-stress-plate">
+          <div class="hud-stress-head">
+            <span class="hud-label">STRUCTURAL STRESS</span>
+            <span id="hud-stress-pct" class="hud-value hud-stress-val">0%</span>
+          </div>
+          <div class="stress-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="stress-bar-track">
+            <div id="stress-bar-fill" class="stress-bar-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-cluster hud-cluster--right">
+        <div class="hud-pill hud-score">
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score-val" class="hud-value">0</span>
+        </div>
+        <div class="hud-pill hud-streak">
+          <span class="hud-label">STREAK</span>
+          <span id="hud-streak-val" class="hud-value hud-value--cyan">0</span>
+        </div>
+        <button id="btn-glass-picker" class="btn-icon-pill" type="button" title="Select Unlocked Glass">
+          <span class="glass-dot" id="glass-active-dot"></span>
+          <span class="btn-icon-label" id="glass-active-name">Cyan</span>
+        </button>
+        <button id="btn-guide" class="btn-icon-pill" type="button" aria-pressed="false" title="Toggle Special Right Triangle Ratio Guide (G)">
+          <span class="btn-icon-label">Ratio Guide</span>
+        </button>
+        <button id="btn-mute" class="btn-icon-pill btn-icon-square" type="button" aria-pressed="false" title="Mute / Unmute Audio (M)">
+          <span id="mute-icon">♫</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Feedback Toast Banner (non-overlapping upper center below top bar) -->
+    <div id="feedback-banner" class="feedback-banner" aria-live="polite" hidden></div>
+
+    <!-- Glass Skin Picker Popover -->
+    <div id="glass-popover" class="popover-panel" hidden>
+      <div class="popover-head">
+        <span>PRISTINE GLASS TYPES</span>
+        <button id="btn-close-glass" class="btn-mini-close" type="button" aria-label="Close Glass Picker">×</button>
+      </div>
+      <div id="glass-options" class="glass-options"></div>
+    </div>
+
+    <!-- Optional Ratio Guide Popover -->
+    <aside id="guide-panel" class="guide-panel" hidden>
+      <div class="popover-head">
+        <span>EXACT RATIO GUIDE</span>
+        <button id="btn-close-guide" class="btn-mini-close" type="button" aria-label="Close Ratio Guide">×</button>
+      </div>
+      <div class="guide-grid">
+        <div class="guide-card">
+          <div class="guide-card__title">45° - 45° - 90°</div>
+          <div class="guide-card__ratio">1 : 1 : √2</div>
+          <ul class="guide-list">
+            <li><strong>Leg → Hyp:</strong> multiply by √2</li>
+            <li><strong>Hyp → Leg:</strong> divide by √2<br><span class="guide-hint">e.g. 6 / √2 = 3√2</span></li>
+          </ul>
+        </div>
+        <div class="guide-card">
+          <div class="guide-card__title">30° - 60° - 90°</div>
+          <div class="guide-card__ratio">1 : √3 : 2</div>
+          <ul class="guide-list">
+            <li><strong>Short (opp 30°):</strong> x</li>
+            <li><strong>Long (opp 60°):</strong> x√3</li>
+            <li><strong>Hyp (opp 90°):</strong> 2x</li>
+            <li><strong>Long → Short:</strong> divide by √3<br><span class="guide-hint">e.g. 6 / √3 = 2√3</span></li>
+          </ul>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Exact-Ratio Radical Stamp / Glass Cutter Workbench (Right Dock on desktop/landscape, Bottom Dock on portrait) -->
+    <section id="cutter-dock" class="cutter-dock" aria-label="Exact-Ratio Glass Cutter">
+      <div class="cutter-header">
+        <div>
+          <div class="cutter-eyebrow" id="cutter-slot-label">PANEL 1 • 45°-45°-90°</div>
+          <div class="cutter-prompt" id="cutter-prompt-text">Find the exact hypotenuse (?)</div>
+        </div>
+        <div class="cutter-tier-badge" id="cutter-pristine-badge">PRISTINE</div>
+      </div>
+
+      <!-- Stamp Readout Display -->
+      <div class="stamp-display" id="stamp-display" aria-live="polite">
+        <div class="stamp-display__label">RADICAL STAMP</div>
+        <div class="stamp-display__expr" id="stamp-expr-preview">
+          <span class="stamp-placeholder">Select value…</span>
+        </div>
+        <div class="stamp-display__mode" id="stamp-part-indicator">NUMERATOR</div>
+      </div>
+
+      <!-- Radical & Fraction Controls -->
+      <div class="stamp-radicals">
+        <button class="btn-stamp btn-rad" data-rad="1" type="button">No √</button>
+        <button class="btn-stamp btn-rad" data-rad="2" type="button">√2</button>
+        <button class="btn-stamp btn-rad" data-rad="3" type="button">√3</button>
+        <button class="btn-stamp btn-frac" id="btn-frac-toggle" type="button">/ Den</button>
+      </div>
+
+      <!-- Number Pad -->
+      <div class="stamp-numpad">
+        <button class="btn-stamp btn-digit" data-digit="1" type="button">1</button>
+        <button class="btn-stamp btn-digit" data-digit="2" type="button">2</button>
+        <button class="btn-stamp btn-digit" data-digit="3" type="button">3</button>
+        <button class="btn-stamp btn-digit" data-digit="4" type="button">4</button>
+        <button class="btn-stamp btn-digit" data-digit="5" type="button">5</button>
+        <button class="btn-stamp btn-digit" data-digit="6" type="button">6</button>
+        <button class="btn-stamp btn-digit" data-digit="7" type="button">7</button>
+        <button class="btn-stamp btn-digit" data-digit="8" type="button">8</button>
+        <button class="btn-stamp btn-digit" data-digit="9" type="button">9</button>
+        <button class="btn-stamp btn-util" id="btn-clear" type="button">CLR</button>
+        <button class="btn-stamp btn-digit" data-digit="0" type="button">0</button>
+        <button class="btn-stamp btn-util" id="btn-back" type="button">←</button>
+      </div>
+
+      <!-- Action Row -->
+      <div class="cutter-actions">
+        <button id="btn-approx" class="btn-secondary" type="button" title="Test a rounded decimal cut to observe structural drift">
+          ≈ Round
+        </button>
+        <button id="btn-cut" class="btn-primary btn-cut" type="button">
+          CUT &amp; LOCK
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Tier Complete / Blueprint Victory / Structural Fracture Modal -->
+  <div id="result-overlay" class="overlay overlay--modal" role="dialog" aria-modal="true" hidden>
+    <div class="modal-card">
+      <div id="modal-eyebrow" class="title-eyebrow">BLUEPRINT COMPLETE</div>
+      <h2 id="modal-heading" class="modal-heading">APEX SEALED</h2>
+      <p id="modal-body" class="modal-body"></p>
+      <div id="modal-unlock" class="modal-unlock" hidden></div>
+      <div class="modal-stats">
+        <div class="stat-box">
+          <span class="stat-box__label">SCORE</span>
+          <strong id="modal-stat-score" class="stat-box__val">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-box__label">EXACT CUTS</span>
+          <strong id="modal-stat-exact" class="stat-box__val">0 / 20</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-box__label">STRESS</span>
+          <strong id="modal-stat-stress" class="stat-box__val">0%</strong>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-modal-primary" class="btn-primary" type="button">NEXT BLUEPRINT</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

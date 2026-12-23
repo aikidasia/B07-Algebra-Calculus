@@ -1,0 +1,685 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Celestial Chord Dial</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #070d1e;
+      --panel-bg: rgba(10, 18, 40, 0.86);
+      --panel-border: rgba(214, 168, 78, 0.55);
+      --brass-bright: #f4d27a;
+      --brass-mid: #cfa048;
+      --brass-dark: #7b5720;
+      --text-ivory: #f6eedc;
+      --text-muted: #b8c2db;
+      --accent-cyan: #7be3f5;
+      --accent-err: #f2746b;
+      --accent-ok: #7cf0b0;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-ivory);
+      font-family: 'Spectral', Georgia, serif;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+    #game-canvas.dragging {
+      cursor: grabbing;
+    }
+
+    /* Full-viewport non-blocking HUD layer */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .hud-plate {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(244, 210, 122, 0.18);
+      backdrop-filter: blur(6px);
+    }
+
+    /* Top HUD Bar */
+    #hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+    #hud-top.visible {
+      opacity: 1;
+    }
+
+    .hud-left-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      /* Clear host play menu button in top-left on small screens */
+      padding-left: 0;
+    }
+
+    .hud-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      font-size: 15px;
+      line-height: 1.2;
+      color: var(--text-ivory);
+    }
+    .hud-pill .label {
+      color: var(--brass-mid);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-weight: 700;
+    }
+    .hud-pill .val {
+      font-weight: 700;
+      color: var(--brass-bright);
+      font-size: 16px;
+    }
+
+    /* Ring Progress Tracker */
+    #ring-progress {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+    }
+    .ring-pip {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(207, 160, 72, 0.45);
+      background: rgba(14, 24, 52, 0.9);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.18s ease, border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+      padding: 0;
+      font-family: inherit;
+    }
+    .ring-pip.active {
+      border-color: var(--brass-bright);
+      color: var(--brass-bright);
+      box-shadow: 0 0 10px rgba(244, 210, 122, 0.55);
+      transform: scale(1.1);
+    }
+    .ring-pip.locked {
+      background: linear-gradient(135deg, #e7bc5f, #9e6d22);
+      border-color: #fff0be;
+      color: #091126;
+    }
+
+    .hud-right-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--panel-border);
+      background: var(--panel-bg);
+      color: var(--brass-bright);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+      transition: background 0.15s ease, transform 0.12s ease, border-color 0.15s ease;
+    }
+    .icon-btn:hover {
+      border-color: var(--brass-bright);
+      background: rgba(24, 38, 76, 0.92);
+    }
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Main Workspace Layout: side panel on landscape, bottom bar on portrait */
+    #hud-workspace {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      pointer-events: none;
+      min-height: 0;
+      margin-top: 8px;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    #hud-workspace.visible {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    #theorem-panel {
+      pointer-events: auto;
+      width: min(350px, 34vw);
+      max-height: 100%;
+      overflow-y: auto;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .ring-subtitle {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--brass-mid);
+      font-weight: 700;
+    }
+    .theorem-title {
+      margin: 0;
+      font-size: 21px;
+      line-height: 1.2;
+      color: var(--brass-bright);
+      text-shadow: 0 2px 6px rgba(0,0,0,0.7);
+    }
+    .theorem-prompt {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.42;
+      color: var(--text-ivory);
+    }
+    .theorem-prompt strong {
+      color: var(--accent-cyan);
+      font-weight: 700;
+    }
+
+    /* Live Dial Readout Box */
+    .readout-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(6, 12, 28, 0.78);
+      border: 1px solid rgba(207, 160, 72, 0.35);
+    }
+    .readout-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .readout-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+    }
+    .readout-value {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--brass-bright);
+      line-height: 1.1;
+    }
+
+    .stepper-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .step-btn {
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 8px;
+      border: 1px solid rgba(207, 160, 72, 0.55);
+      background: rgba(24, 38, 76, 0.85);
+      color: var(--brass-bright);
+      font-family: inherit;
+      font-size: 20px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.14s ease, transform 0.1s ease;
+    }
+    .step-btn:hover {
+      background: rgba(42, 62, 114, 0.92);
+      border-color: var(--brass-bright);
+    }
+    .step-btn:active {
+      transform: scale(0.94);
+    }
+
+    /* Hint Card */
+    #hint-box {
+      display: none;
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: rgba(28, 42, 74, 0.78);
+      border-left: 3px solid var(--brass-bright);
+      font-size: 14px;
+      line-height: 1.38;
+      color: #f3e4bc;
+    }
+    #hint-box.open {
+      display: block;
+    }
+
+    /* Feedback Banner */
+    #feedback-line {
+      min-height: 20px;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.3;
+      color: var(--text-muted);
+    }
+    #feedback-line.error {
+      color: var(--accent-err);
+    }
+    #feedback-line.success {
+      color: var(--accent-ok);
+    }
+
+    /* Action Buttons */
+    .panel-actions {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+    .btn-primary {
+      flex: 1;
+      min-height: 46px;
+      padding: 10px 16px;
+      border-radius: 9px;
+      border: 1.5px solid #fbe4a4;
+      background: linear-gradient(180deg, #e5ba5c 0%, #b47e27 100%);
+      color: #0b1328;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(214, 168, 78, 0.35);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+    .btn-primary:hover {
+      filter: brightness(1.08);
+    }
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .btn-secondary {
+      min-height: 46px;
+      padding: 10px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--panel-border);
+      background: rgba(18, 30, 62, 0.85);
+      color: var(--brass-bright);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-secondary:hover {
+      border-color: var(--brass-bright);
+      background: rgba(30, 46, 88, 0.92);
+    }
+
+    .control-tip {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.3;
+      opacity: 0.88;
+    }
+
+    /* Title & Victory Overlays */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(7, 13, 30, 0.58) 0%, rgba(4, 8, 20, 0.84) 100%);
+      pointer-events: auto;
+      transition: opacity 0.35s ease;
+    }
+    .overlay-screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+      display: none;
+    }
+
+    .title-card {
+      max-width: 500px;
+      width: 100%;
+      padding: 28px 30px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      background: rgba(9, 17, 38, 0.9);
+      border: 1.5px solid rgba(232, 187, 94, 0.72);
+      border-radius: 14px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.72), 0 0 36px rgba(214, 168, 78, 0.16);
+    }
+    .title-crest {
+      width: 78px;
+      height: 78px;
+      object-fit: contain;
+      filter: drop-shadow(0 0 12px rgba(244, 210, 122, 0.45));
+    }
+    .title-eyebrow {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.2em;
+      color: var(--brass-mid);
+      font-weight: 700;
+    }
+    .title-heading {
+      margin: 0;
+      font-size: clamp(28px, 5vw, 42px);
+      line-height: 1.1;
+      color: var(--brass-bright);
+      text-shadow: 0 3px 12px rgba(0, 0, 0, 0.85);
+    }
+    .title-desc {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.48;
+      color: var(--text-ivory);
+    }
+    .title-cta {
+      margin-top: 6px;
+      min-width: 220px;
+      min-height: 50px;
+      font-size: 18px;
+      padding: 12px 28px;
+    }
+    .victory-stats {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+    .stat-chip {
+      padding: 8px 16px;
+      border-radius: 8px;
+      background: rgba(6, 12, 28, 0.8);
+      border: 1px solid rgba(207, 160, 72, 0.4);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 110px;
+    }
+    .stat-chip span {
+      font-size: 12px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .stat-chip strong {
+      font-size: 22px;
+      color: var(--brass-bright);
+    }
+
+    /* Compact Landscape Phone (e.g. 844x390) */
+    @media (max-height: 460px) and (orientation: landscape) {
+      #ui-layer {
+        padding: 6px 12px;
+      }
+      #hud-top {
+        gap: 6px;
+      }
+      .hud-pill {
+        padding: 4px 10px;
+        font-size: 13px;
+      }
+      .hud-pill .val {
+        font-size: 14px;
+      }
+      #ring-progress {
+        padding: 4px 8px;
+        gap: 4px;
+      }
+      .ring-pip {
+        width: 22px;
+        height: 22px;
+        font-size: 10px;
+      }
+      .icon-btn {
+        min-height: 38px;
+        min-width: 38px;
+        padding: 0 10px;
+        font-size: 13px;
+      }
+      #hud-workspace {
+        margin-top: 4px;
+      }
+      #theorem-panel {
+        width: min(330px, 43vw);
+        padding: 10px 12px;
+        gap: 6px;
+      }
+      .theorem-title {
+        font-size: 17px;
+      }
+      .theorem-prompt {
+        font-size: 13.5px;
+        line-height: 1.32;
+      }
+      .readout-box {
+        padding: 6px 10px;
+      }
+      .readout-value {
+        font-size: 20px;
+      }
+      .step-btn {
+        min-width: 40px;
+        min-height: 40px;
+      }
+      .btn-primary, .btn-secondary {
+        min-height: 40px;
+        padding: 6px 12px;
+        font-size: 14px;
+      }
+      .control-tip {
+        display: none;
+      }
+      .title-card {
+        padding: 16px 22px;
+        gap: 8px;
+      }
+      .title-crest {
+        width: 52px;
+        height: 52px;
+      }
+      .title-desc {
+        font-size: 14px;
+      }
+    }
+
+    /* Portrait Phone / Narrow Screen */
+    @media (max-width: 760px) and (orientation: portrait) {
+      #hud-workspace {
+        align-items: flex-end;
+        justify-content: center;
+      }
+      #theorem-panel {
+        width: 100%;
+        max-height: 43dvh;
+        padding: 12px 14px;
+        gap: 8px;
+      }
+      .theorem-title {
+        font-size: 18px;
+      }
+      .theorem-prompt {
+        font-size: 14px;
+      }
+      #ring-progress {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Celestial Chord Dial Astrolabe"></canvas>
+
+  <div id="ui-layer">
+    <div id="hud-top">
+      <div class="hud-left-group">
+        <div class="hud-plate hud-pill">
+          <span class="label">Ring</span>
+          <span class="val" id="hud-ring-num">1 / 7</span>
+        </div>
+        <div class="hud-plate hud-pill">
+          <span class="label">Score</span>
+          <span class="val" id="hud-score">0</span>
+        </div>
+        <div class="hud-plate" id="ring-progress" aria-label="Planetary ring progress"></div>
+      </div>
+      <div class="hud-right-group">
+        <button class="icon-btn" id="btn-mute" type="button" aria-label="Toggle sound">Sound On</button>
+      </div>
+    </div>
+
+    <div id="hud-workspace">
+      <section class="hud-plate" id="theorem-panel" aria-label="Theorem calibration panel">
+        <div class="ring-subtitle" id="panel-ring-name">Ring I · Luna</div>
+        <h2 class="theorem-title" id="panel-title">Central Angle Theorem</h2>
+        <p class="theorem-prompt" id="panel-prompt"></p>
+
+        <div class="readout-box">
+          <div class="readout-meta">
+            <span class="readout-label" id="readout-label">Measured Angle</span>
+            <span class="readout-value" id="readout-value">45°</span>
+          </div>
+          <div class="stepper-group">
+            <button class="step-btn" id="btn-dec" type="button" aria-label="Decrease measurement">−</button>
+            <button class="step-btn" id="btn-inc" type="button" aria-label="Increase measurement">+</button>
+          </div>
+        </div>
+
+        <div id="hint-box"></div>
+        <div id="feedback-line" aria-live="polite"></div>
+
+        <div class="panel-actions">
+          <button class="btn-secondary" id="btn-hint" type="button">Hint</button>
+          <button class="btn-primary" id="btn-align" type="button">Align Ring</button>
+        </div>
+        <div class="control-tip" id="control-tip">Drag the glowing brass handle on the dial, or use − / + and Enter.</div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div class="overlay-screen" id="title-overlay">
+    <div class="title-card">
+      <img class="title-crest" src="assets/sprites/sun_medallion.png" alt="Celestial Sun Emblem">
+      <div class="title-eyebrow">Renaissance Geometry Observatory</div>
+      <h1 class="title-heading">Celestial Chord Dial</h1>
+      <p class="title-desc">
+        Calibrate an ancient 360° brass astrolabe using exact circle theorems—central &amp; inscribed angles, tangents, intersecting chords, and secants—to lock all seven planetary rings into golden alignment.
+      </p>
+      <button class="btn-primary title-cta" id="btn-start" type="button">Begin Calibration</button>
+    </div>
+  </div>
+
+  <!-- Victory Overlay -->
+  <div class="overlay-screen hidden" id="victory-overlay">
+    <div class="title-card">
+      <img class="title-crest" src="assets/sprites/sun_medallion.png" alt="Celestial Sun Emblem">
+      <div class="title-eyebrow">Grand Planetary Alignment Complete</div>
+      <h2 class="title-heading">Observatory Calibrated</h2>
+      <p class="title-desc">
+        All seven concentric brass rings resonate in harmonic geometry. The heavens stand aligned by your hand, Master Astronomer.
+      </p>
+      <div class="victory-stats">
+        <div class="stat-chip">
+          <span>Score</span>
+          <strong id="vic-score">0</strong>
+        </div>
+        <div class="stat-chip">
+          <span>Best Score</span>
+          <strong id="vic-best">0</strong>
+        </div>
+        <div class="stat-chip">
+          <span>Rings Locked</span>
+          <strong id="vic-rings">7 / 7</strong>
+        </div>
+      </div>
+      <button class="btn-primary title-cta" id="btn-replay" type="button">Calibrate Again</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

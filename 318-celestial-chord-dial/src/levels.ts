@@ -1,0 +1,167 @@
+import type { LevelDef } from './types';
+
+export const LEVELS: LevelDef[] = [
+  {
+    id: 1,
+    ringRoman: 'Ring I',
+    planetName: 'Luna',
+    title: 'Central Angle Theorem',
+    kind: 'central_angle',
+    promptHtml:
+      'Rotate radial arm <strong>OB</strong> around the dial so central angle <strong>∠AOB</strong> intercepts an arc of <strong>112°</strong>.',
+    hintText:
+      'Rule: A central angle equals the measure of its intercepted arc (∠AOB = arc AB).',
+    readoutLabel: 'Central Angle ∠AOB',
+    unit: '°',
+    minVal: 20,
+    maxVal: 170,
+    step: 1,
+    startVal: 48,
+    targetVal: 112,
+    tolerance: 1,
+    params: {
+      baseAngleDeg: 28,
+      arcSpanDeg: 112,
+    },
+  },
+  {
+    id: 2,
+    ringRoman: 'Ring II',
+    planetName: 'Mercury',
+    title: 'Inscribed Angle Theorem',
+    kind: 'inscribed_angle',
+    promptHtml:
+      'Point <strong>C</strong> lies on the rim. Rotate chord <strong>CB</strong> so inscribed angle <strong>∠ACB</strong> subtends an intercepted arc <strong>AB = 136°</strong>.',
+    hintText:
+      'Rule: An inscribed angle is half its intercepted arc (∠ACB = ½ × arc AB = ½ × 136°).',
+    readoutLabel: 'Inscribed Angle ∠ACB',
+    unit: '°',
+    minVal: 20,
+    maxVal: 110,
+    step: 1,
+    startVal: 36,
+    targetVal: 68,
+    tolerance: 1,
+    params: {
+      vertexAngleDeg: 242,
+      baseAngleDeg: 18,
+      arcSpanDeg: 136,
+    },
+  },
+  {
+    id: 3,
+    ringRoman: 'Ring III',
+    planetName: 'Venus',
+    title: 'Semicircle Inscribed Angle',
+    kind: 'semicircle_angle',
+    promptHtml:
+      'Chord <strong>AB</strong> is a full diameter spanning <strong>180°</strong>. Rotate beam <strong>CB</strong> from vertex <strong>C</strong> to form the exact inscribed angle <strong>∠ACB</strong>.',
+    hintText:
+      'Rule: Any inscribed angle subtending a diameter (180° semicircle) is a right angle (90°).',
+    readoutLabel: 'Inscribed Angle ∠ACB',
+    unit: '°',
+    minVal: 40,
+    maxVal: 140,
+    step: 1,
+    startVal: 56,
+    targetVal: 90,
+    tolerance: 1,
+    params: {
+      baseAngleDeg: 270,
+      vertexAngleDeg: 332,
+      arcSpanDeg: 180,
+    },
+  },
+  {
+    id: 4,
+    ringRoman: 'Ring IV',
+    planetName: 'Sol',
+    title: 'Tangent–Radius Perpendicularity',
+    kind: 'tangent_radius',
+    promptHtml:
+      'Radius <strong>OT</strong> meets the celestial rim at point <strong>T</strong>. Rotate the brass tangent pointer until angle <strong>∠OTP</strong> is tangent to the circle.',
+    hintText:
+      'Rule: A tangent line always meets the radius drawn to the point of tangency at exactly 90°.',
+    readoutLabel: 'Tangent Angle ∠OTP',
+    unit: '°',
+    minVal: 35,
+    maxVal: 145,
+    step: 1,
+    startVal: 126,
+    targetVal: 90,
+    tolerance: 1,
+    params: {
+      baseAngleDeg: 52,
+    },
+  },
+  {
+    id: 5,
+    ringRoman: 'Ring V',
+    planetName: 'Mars',
+    title: 'Intersecting Chords Theorem',
+    kind: 'intersecting_chords',
+    promptHtml:
+      'Two chords cross inside the dial: <strong>a = 4</strong>, <strong>b = 9</strong>, and <strong>c = 6</strong>. Drag the brass vernier to set segment <strong>d</strong>.',
+    hintText:
+      'Rule: For intersecting chords, the products of their segments are equal (a × b = c × d → 4 × 9 = 6 × d).',
+    readoutLabel: 'Chord Segment d',
+    unit: '',
+    minVal: 2,
+    maxVal: 10,
+    step: 1,
+    startVal: 9,
+    targetVal: 6,
+    tolerance: 0,
+    params: {
+      segA: 4,
+      segB: 9,
+      segC: 6,
+    },
+  },
+  {
+    id: 6,
+    ringRoman: 'Ring VI',
+    planetName: 'Jupiter',
+    title: 'Secant–Secant Exterior Angle',
+    kind: 'secant_secant',
+    promptHtml:
+      'Two secants from exterior point <strong>P</strong> intercept near arc <strong>40°</strong> and far arc <strong>116°</strong>. Calibrate exterior angle <strong>∠P</strong>.',
+    hintText:
+      'Rule: Exterior secant angle equals half the difference of the intercepted arcs: ∠P = ½ × (116° − 40°).',
+    readoutLabel: 'Exterior Angle ∠P',
+    unit: '°',
+    minVal: 14,
+    maxVal: 72,
+    step: 1,
+    startVal: 58,
+    targetVal: 38,
+    tolerance: 1,
+    params: {
+      nearArcDeg: 40,
+      farArcDeg: 116,
+    },
+  },
+  {
+    id: 7,
+    ringRoman: 'Ring VII',
+    planetName: 'Saturn · Finale',
+    title: 'Grand Alignment: Central & Tangent-Chord',
+    kind: 'tangent_chord_finale',
+    promptHtml:
+      'Central angle <strong>∠AOB = 148°</strong> defines arc <strong>AB</strong>. Rotate the tangent-chord sighting arm at <strong>A</strong> to the exact angle <strong>∠TAB</strong>.',
+    hintText:
+      'Rule: Arc AB = ∠AOB = 148°. The tangent-chord angle equals half its intercepted arc: ∠TAB = ½ × 148°.',
+    readoutLabel: 'Tangent-Chord ∠TAB',
+    unit: '°',
+    minVal: 25,
+    maxVal: 125,
+    step: 1,
+    startVal: 42,
+    targetVal: 74,
+    tolerance: 1,
+    params: {
+      baseAngleDeg: 325,
+      arcSpanDeg: 148,
+    },
+  },
+];

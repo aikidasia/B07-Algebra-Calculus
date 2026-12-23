@@ -1,0 +1,1124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Bio-Dome Bloom &amp; Decay</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #0b141c;
+      --panel-bg: rgba(13, 24, 34, 0.92);
+      --panel-bg-solid: #101e2b;
+      --panel-border: rgba(116, 224, 212, 0.28);
+      --panel-border-strong: rgba(116, 224, 212, 0.55);
+      --text-main: #edf6f9;
+      --text-dim: #9bb4c4;
+      --algae: #34e087;
+      --algae-soft: rgba(52, 224, 135, 0.16);
+      --isotope: #38d6f5;
+      --isotope-soft: rgba(56, 214, 245, 0.16);
+      --amber: #f7b731;
+      --amber-soft: rgba(247, 183, 49, 0.18);
+      --danger: #ff5b5b;
+      --danger-soft: rgba(255, 91, 91, 0.2);
+      --font-ui: 'Chakra Petch', system-ui, sans-serif;
+      --font-mono: 'Space Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* HUD Root */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      padding:
+        max(10px, env(safe-area-inset-top))
+        max(12px, env(safe-area-inset-right))
+        max(10px, env(safe-area-inset-bottom))
+        max(12px, env(safe-area-inset-left));
+      gap: 8px;
+    }
+
+    #hud-root.hidden {
+      display: none;
+    }
+
+    /* Top Telemetry Bar */
+    .top-bar {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 8px 14px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+      min-height: 54px;
+      flex-shrink: 0;
+    }
+
+    .top-left-group, .top-center-group, .top-right-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .day-pill {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+      padding-right: 10px;
+      border-right: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .day-label {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: 0.04em;
+    }
+
+    .phase-badge {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--isotope);
+    }
+
+    .phase-badge.simulating {
+      color: var(--amber);
+    }
+
+    /* Oxygen Meter */
+    .o2-meter-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 240px;
+      max-width: 340px;
+      flex: 1;
+    }
+
+    .o2-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 12px;
+      gap: 8px;
+    }
+
+    .o2-title {
+      color: var(--text-dim);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .o2-value {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--algae);
+    }
+
+    .o2-value.warn {
+      color: var(--amber);
+    }
+
+    .o2-value.danger {
+      color: var(--danger);
+      animation: pulseText 0.65s infinite alternate;
+    }
+
+    @keyframes pulseText {
+      from { opacity: 1; }
+      to { opacity: 0.45; }
+    }
+
+    .o2-track {
+      position: relative;
+      height: 12px;
+      border-radius: 6px;
+      background: linear-gradient(
+        90deg,
+        rgba(255, 91, 91, 0.45) 0%,
+        rgba(247, 183, 49, 0.35) 36%,
+        rgba(52, 224, 135, 0.38) 36.5%,
+        rgba(52, 224, 135, 0.38) 63.5%,
+        rgba(247, 183, 49, 0.35) 64%,
+        rgba(255, 91, 91, 0.45) 100%
+      );
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      overflow: hidden;
+    }
+
+    .o2-safe-band {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 36.36%;
+      width: 27.27%;
+      border-left: 2px solid var(--algae);
+      border-right: 2px solid var(--algae);
+      pointer-events: none;
+    }
+
+    .o2-needle {
+      position: absolute;
+      top: -1px;
+      bottom: -1px;
+      width: 5px;
+      border-radius: 3px;
+      background: #ffffff;
+      box-shadow: 0 0 8px #ffffff;
+      transform: translateX(-50%);
+      transition: left 0.08s linear;
+    }
+
+    .o2-forecast-dot {
+      position: absolute;
+      top: 2px;
+      bottom: 2px;
+      width: 8px;
+      border-radius: 4px;
+      border: 2px solid var(--isotope);
+      background: rgba(56, 214, 245, 0.35);
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+
+    .o2-scale-labels {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+
+    /* Integrity & Yield */
+    .stat-chip {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      line-height: 1.15;
+    }
+
+    .stat-chip-label {
+      font-size: 10px;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .stat-chip-val {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .stat-chip-val.integrity-low {
+      color: var(--danger);
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: var(--text-main);
+      border-radius: 8px;
+      min-width: 38px;
+      height: 38px;
+      padding: 0 10px;
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    .icon-btn:hover {
+      background: rgba(116, 224, 212, 0.16);
+      border-color: var(--panel-border-strong);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Main Workspace Layout: Grid Left, Scientific Console Right */
+    .main-area {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: stretch;
+      gap: 10px;
+    }
+
+    .left-column {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    /* Surge / Warning Banner */
+    .alert-banner {
+      align-self: center;
+      background: rgba(247, 183, 49, 0.16);
+      border: 1px solid var(--amber);
+      color: #ffe3a3;
+      border-radius: 10px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.2s, transform 0.2s;
+      max-width: 92%;
+      text-align: center;
+    }
+
+    .alert-banner.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .alert-banner.danger {
+      background: rgba(255, 91, 91, 0.22);
+      border-color: var(--danger);
+      color: #ffd0d0;
+    }
+
+    /* Bottom Tool Palette (under Bio-Dome Grid) */
+    .tool-bar {
+      pointer-events: auto;
+      align-self: center;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 6px 8px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    .tool-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-dim);
+      border-radius: 8px;
+      padding: 7px 12px;
+      min-height: 38px;
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+
+    .tool-btn:hover {
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+
+    .tool-btn.active {
+      background: rgba(116, 224, 212, 0.2);
+      border-color: #74e0d4;
+      color: #ffffff;
+    }
+
+    .tool-btn.active[data-tool="algae"] {
+      background: var(--algae-soft);
+      border-color: var(--algae);
+      color: var(--algae);
+    }
+
+    .tool-btn.active[data-tool="isotope"] {
+      background: var(--isotope-soft);
+      border-color: var(--isotope);
+      color: var(--isotope);
+    }
+
+    .tool-btn.active[data-tool="clear"] {
+      background: var(--danger-soft);
+      border-color: var(--danger);
+      color: #ff9c9c;
+    }
+
+    .tool-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* Right Scientific Console */
+    .console-panel {
+      pointer-events: auto;
+      width: 336px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+      overflow-y: auto;
+    }
+
+    .section-card {
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .sector-tag {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: #ffffff;
+      background: rgba(116, 224, 212, 0.16);
+      border: 1px solid rgba(116, 224, 212, 0.4);
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    .sector-tag.locked {
+      background: var(--amber-soft);
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+
+    .sector-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 6px;
+    }
+
+    .action-chip {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: var(--text-main);
+      border-radius: 8px;
+      padding: 7px 8px;
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+
+    .action-chip:hover:not(:disabled) {
+      border-color: rgba(255, 255, 255, 0.4);
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .action-chip.algae-btn.active {
+      background: var(--algae-soft);
+      border-color: var(--algae);
+      color: var(--algae);
+    }
+
+    .action-chip.iso-btn.active {
+      background: var(--isotope-soft);
+      border-color: var(--isotope);
+      color: var(--isotope);
+    }
+
+    .action-chip:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* Valve Calibration */
+    .valve-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .valve-step-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .valve-step-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .valve-slider {
+      flex: 1;
+      min-width: 0;
+      width: 100%;
+      accent-color: var(--algae);
+      cursor: pointer;
+      height: 22px;
+    }
+
+    .valve-slider.isotope-mode {
+      accent-color: var(--isotope);
+    }
+
+    .valve-readout {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      min-width: 44px;
+      text-align: right;
+      color: #ffffff;
+    }
+
+    /* Formula Box */
+    .formula-box {
+      background: rgba(7, 14, 21, 0.78);
+      border: 1px solid rgba(116, 224, 212, 0.22);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .formula-eq {
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 12.5px;
+    }
+
+    .formula-sub {
+      color: var(--text-dim);
+      font-size: 11px;
+      display: flex;
+      justify-content: space-between;
+      margin-top: 3px;
+    }
+
+    .algae-txt { color: var(--algae); }
+    .iso-txt { color: var(--isotope); }
+    .amber-txt { color: var(--amber); }
+    .danger-txt { color: var(--danger); }
+
+    /* Chart Card */
+    .chart-card {
+      flex: 1;
+      min-height: 145px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chart-legend {
+      display: flex;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .legend-swatch {
+      width: 10px;
+      height: 3px;
+      border-radius: 2px;
+    }
+
+    #telemetry-chart {
+      width: 100%;
+      flex: 1;
+      min-height: 115px;
+      display: block;
+      border-radius: 6px;
+      background: rgba(6, 12, 18, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    /* Forecast Summary & Primary CTA */
+    .forecast-strip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      padding: 5px 8px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .primary-cta {
+      width: 100%;
+      min-height: 44px;
+      border-radius: 10px;
+      border: none;
+      background: linear-gradient(135deg, #27d980, #16b8a6);
+      color: #061814;
+      font-family: var(--font-ui);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(39, 217, 128, 0.35);
+      transition: transform 0.12s, filter 0.15s;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.08);
+    }
+
+    .primary-cta:active {
+      transform: scale(0.98);
+    }
+
+    .primary-cta.running {
+      background: linear-gradient(135deg, #f7b731, #e88e1e);
+      color: #1f1303;
+      box-shadow: 0 4px 16px rgba(247, 183, 49, 0.3);
+    }
+
+    /* Overlays (Title, Help, Game Over / Victory) */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(10, 22, 32, 0.62), rgba(6, 12, 18, 0.86));
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-overlay.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: min(560px, 94vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: rgba(13, 25, 36, 0.95);
+      border: 1.5px solid var(--panel-border-strong);
+      border-radius: 16px;
+      padding: 24px 26px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--algae);
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: clamp(26px, 4.2vw, 38px);
+      line-height: 1.08;
+      letter-spacing: 0.02em;
+      color: #ffffff;
+    }
+
+    .modal-desc {
+      margin: 0;
+      font-size: 14.5px;
+      line-height: 1.5;
+      color: var(--text-dim);
+    }
+
+    .formula-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .formula-pill-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .formula-pill-card h4 {
+      margin: 0 0 4px 0;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+    }
+
+    .formula-pill-card code {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: #ffffff;
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .formula-pill-card p {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.35;
+    }
+
+    .result-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .result-stat {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .result-stat-label {
+      font-size: 11px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .result-stat-num {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      color: #ffffff;
+      margin-top: 2px;
+    }
+
+    /* Compact Responsive Layout for Narrow Editor Panes & Landscape Phones (844x390) */
+    @media (max-width: 920px), (max-height: 520px) {
+      #hud-root {
+        padding:
+          max(6px, env(safe-area-inset-top))
+          max(8px, env(safe-area-inset-right))
+          max(6px, env(safe-area-inset-bottom))
+          max(8px, env(safe-area-inset-left));
+        gap: 6px;
+      }
+      .top-bar {
+        padding: 5px 10px;
+        min-height: 44px;
+        gap: 8px;
+      }
+      .day-label { font-size: 14px; }
+      .o2-meter-wrap { min-width: 170px; }
+      .o2-value { font-size: 14px; }
+      .o2-scale-labels { display: none; }
+      .console-panel {
+        width: 274px;
+        padding: 7px 9px;
+        gap: 6px;
+      }
+      .section-card {
+        padding: 7px 8px;
+        gap: 5px;
+      }
+      .chart-card {
+        min-height: 92px;
+      }
+      #telemetry-chart {
+        min-height: 70px;
+      }
+      .formula-box {
+        font-size: 11px;
+        padding: 5px 7px;
+      }
+      .formula-eq { font-size: 11.5px; }
+      .primary-cta {
+        min-height: 38px;
+        font-size: 13px;
+      }
+      .tool-btn {
+        padding: 5px 9px;
+        min-height: 34px;
+        font-size: 12px;
+      }
+      .modal-card {
+        padding: 16px 18px;
+        gap: 10px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      .top-bar {
+        min-height: 38px;
+        padding: 4px 10px;
+      }
+      .console-panel {
+        width: 288px;
+        padding: 5px 8px;
+        gap: 4px;
+        overflow: hidden;
+      }
+      .section-card {
+        padding: 5px 7px;
+        gap: 4px;
+      }
+      .section-header {
+        font-size: 10.5px;
+      }
+      .sector-tag {
+        font-size: 11px;
+        padding: 1px 6px;
+        white-space: nowrap;
+      }
+      .action-chip {
+        padding: 4px 6px;
+        font-size: 11px;
+      }
+      .valve-step-btn {
+        width: 28px;
+        height: 28px;
+        font-size: 14px;
+      }
+      .valve-readout {
+        font-size: 11.5px;
+        min-width: 34px;
+      }
+      .formula-box {
+        padding: 4px 6px;
+        font-size: 10px;
+        line-height: 1.3;
+      }
+      .formula-eq { font-size: 10.5px; }
+      .formula-sub { font-size: 10px; margin-top: 2px; }
+      .chart-card {
+        min-height: 60px;
+      }
+      #telemetry-chart {
+        min-height: 44px;
+      }
+      .forecast-strip {
+        padding: 3px 7px;
+        font-size: 10.5px;
+      }
+      .primary-cta {
+        min-height: 34px;
+        font-size: 12px;
+        flex-shrink: 0;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .formula-grid {
+        grid-template-columns: 1fr;
+      }
+      .stat-chip.hide-xs {
+        display: none;
+      }
+      .console-panel {
+        width: 245px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Live Scientific HUD Overlay -->
+  <div id="hud-root" class="hidden">
+    <header class="top-bar">
+      <div class="top-left-group">
+        <div class="day-pill">
+          <span id="hud-day" class="day-label">DAY 1 / 6</span>
+          <span id="hud-phase" class="phase-badge">PRE-DAWN CALIBRATION</span>
+        </div>
+      </div>
+
+      <div class="o2-meter-wrap">
+        <div class="o2-header">
+          <span class="o2-title">Habitat O₂ (Safe 18%–24%)</span>
+          <span id="hud-o2-val" class="o2-value">21.0%</span>
+        </div>
+        <div class="o2-track">
+          <div class="o2-safe-band"></div>
+          <div id="hud-o2-forecast" class="o2-forecast-dot" style="left: 50%;" title="Projected End-of-Day O₂"></div>
+          <div id="hud-o2-needle" class="o2-needle" style="left: 50%;"></div>
+        </div>
+        <div class="o2-scale-labels">
+          <span>10%</span>
+          <span>18%</span>
+          <span>24%</span>
+          <span>32%</span>
+        </div>
+      </div>
+
+      <div class="top-right-group">
+        <div class="stat-chip">
+          <span class="stat-chip-label">Integrity</span>
+          <span id="hud-integrity" class="stat-chip-val">100%</span>
+        </div>
+        <div class="stat-chip hide-xs">
+          <span class="stat-chip-label">Med Yield</span>
+          <span id="hud-yield" class="stat-chip-val iso-txt">0.0 mg</span>
+        </div>
+        <button id="btn-help" class="icon-btn" type="button" title="Formula Guide">?</button>
+        <button id="btn-mute" class="icon-btn" type="button" title="Toggle Audio">SFX</button>
+      </div>
+    </header>
+
+    <div class="main-area">
+      <div class="left-column">
+        <div id="hud-alert" class="alert-banner"></div>
+
+        <div class="tool-bar" role="toolbar" aria-label="Sector Tools">
+          <button class="tool-btn active" data-tool="inspect" type="button">
+            <span class="tool-dot" style="background:#edf6f9;"></span>Inspect
+          </button>
+          <button class="tool-btn" data-tool="algae" type="button">
+            <span class="tool-dot" style="background:#34e087;"></span>+ Algae
+          </button>
+          <button class="tool-btn" data-tool="isotope" type="button">
+            <span class="tool-dot" style="background:#38d6f5;"></span>+ Isotope
+          </button>
+          <button class="tool-btn" data-tool="clear" type="button">
+            <span class="tool-dot" style="background:#ff5b5b;"></span>Clear
+          </button>
+        </div>
+      </div>
+
+      <aside class="console-panel" aria-label="Scientific Console">
+        <!-- Sector Inspector -->
+        <section class="section-card">
+          <div class="section-header">
+            <span>Sector Inspector</span>
+            <span id="insp-sector-tag" class="sector-tag">B2 · ALGAE</span>
+          </div>
+
+          <div class="sector-actions">
+            <button id="btn-place-algae" class="action-chip algae-btn" type="button">+ Algae</button>
+            <button id="btn-place-isotope" class="action-chip iso-btn" type="button">+ Isotope</button>
+            <button id="btn-clear-sector" class="action-chip" type="button">Clear</button>
+          </div>
+
+          <div class="valve-row">
+            <button id="btn-valve-dec" class="valve-step-btn" type="button" aria-label="Decrease valve rate">−</button>
+            <input id="valve-slider" class="valve-slider" type="range" min="5" max="50" step="5" value="20" aria-label="Valve rate r">
+            <button id="btn-valve-inc" class="valve-step-btn" type="button" aria-label="Increase valve rate">+</button>
+            <span id="valve-rate-val" class="valve-readout">20%</span>
+          </div>
+
+          <div id="insp-formula-box" class="formula-box">
+            <div id="insp-formula-eq" class="formula-eq">N(t) = 10.0 · (1 + 0.20)^t</div>
+            <div class="formula-sub">
+              <span id="insp-formula-next">Day End: 12.0 (+2.0)</span>
+              <span id="insp-formula-o2" class="algae-txt">O₂: +1.00%</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Exponential Growth & Decay Chart -->
+        <section class="section-card chart-card">
+          <div class="section-header">
+            <span>Exponential Telemetry</span>
+            <div class="chart-legend">
+              <span class="legend-item"><span class="legend-swatch" style="background:#ffffff;"></span>O₂%</span>
+              <span class="legend-item"><span class="legend-swatch" style="background:#34e087;"></span>Algae</span>
+              <span class="legend-item"><span class="legend-swatch" style="background:#38d6f5;"></span>Iso</span>
+            </div>
+          </div>
+          <canvas id="telemetry-chart" width="300" height="128"></canvas>
+        </section>
+
+        <div class="forecast-strip">
+          <span id="forecast-net-label">Projected End O₂:</span>
+          <span id="forecast-net-val" class="algae-txt">19.3% (SAFE)</span>
+        </div>
+
+        <button id="btn-start-day" class="primary-cta" type="button">
+          START DAY 1 · SUNRISE
+        </button>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Title Overlay (Over Live Animated Bio-Dome) -->
+  <div id="title-overlay" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-eyebrow">BIO-DOME SECTOR 09 · ECOLOGICAL MODELING</div>
+      <h1 class="modal-title">Bio-Dome Bloom &amp; Decay</h1>
+      <p class="modal-desc">
+        Calibrate algae bioreactors and medicinal isotope vials before each sunrise. Balance exponential growth and exponential decay across 6 days to keep Habitat O₂ safely between <strong>18% and 24%</strong>—even when power surges lock sector valves.
+      </p>
+
+      <div class="formula-grid">
+        <div class="formula-pill-card">
+          <h4 class="algae-txt">Algae Cultures (Growth)</h4>
+          <code>N(t) = N₀ · (1 + r)^t</code>
+          <p>Produces O₂ as biomass expands exponentially each day.</p>
+        </div>
+        <div class="formula-pill-card">
+          <h4 class="iso-txt">Medicinal Isotopes (Decay)</h4>
+          <code>N(t) = N₀ · (1 − r)^t</code>
+          <p>Consumes excess O₂ and harvests medicinal yield as mass decays.</p>
+        </div>
+      </div>
+
+      <button id="btn-play" class="primary-cta" type="button">LAUNCH BIO-DOME</button>
+    </div>
+  </div>
+
+  <!-- Formula / Guide Modal -->
+  <div id="help-overlay" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-eyebrow">ECOLOGIST FIELD MANUAL</div>
+      <h2 class="modal-title" style="font-size:26px;">Exponential Balance Guide</h2>
+      <p class="modal-desc">
+        <strong>1. Pre-Dawn Calibration:</strong> Select any unlocked sector to place Algae, place Isotopes, or tune its valve rate <strong>r</strong> (5%–50%).<br>
+        <strong>2. Watch the Curves:</strong> Algae grows by factor <strong>(1 + r)</strong> every day, compounding rapidly! Isotopes decay by factor <strong>(1 − r)</strong>, losing potency over time.<br>
+        <strong>3. Power Surges:</strong> Starting Day 2, surges lock 1–2 sectors and their valves for the day—adapt other sectors around them.<br>
+        <strong>4. Safe Limits:</strong> Keep O₂ between <strong>18% and 24%</strong>. Out-of-limits O₂ wilts algae, triggers klaxons, and drains Dome Integrity.
+      </p>
+      <button id="btn-close-help" class="primary-cta" type="button">RETURN TO CONSOLE</button>
+    </div>
+  </div>
+
+  <!-- Victory / Game Over Overlay -->
+  <div id="gameover-overlay" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div id="go-eyebrow" class="modal-eyebrow">MISSION DEBRIEF</div>
+      <h2 id="go-title" class="modal-title">Habitat Stabilized</h2>
+      <p id="go-desc" class="modal-desc"></p>
+
+      <div class="result-stats">
+        <div class="result-stat">
+          <div class="result-stat-label">Days Survived</div>
+          <div id="go-days" class="result-stat-num">6 / 6</div>
+        </div>
+        <div class="result-stat">
+          <div class="result-stat-label">Med Yield</div>
+          <div id="go-yield" class="result-stat-num iso-txt">0 mg</div>
+        </div>
+        <div class="result-stat">
+          <div class="result-stat-label">Mission Score</div>
+          <div id="go-score" class="result-stat-num algae-txt">0</div>
+        </div>
+      </div>
+
+      <button id="btn-retry" class="primary-cta" type="button">NEW 6-DAY MISSION</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

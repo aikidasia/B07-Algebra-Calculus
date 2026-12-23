@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Canyon Echo Array</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top HUD Bar -->
+    <header class="hud-bar">
+      <div class="hud-group">
+        <div class="hud-stat">
+          <span class="hud-label">WAVE</span>
+          <span id="hud-wave" class="hud-val accent-cyan">W1 · 0/3</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score" class="hud-val">0</span>
+        </div>
+        <div class="hud-stat hide-narrow">
+          <span class="hud-label">BEST</span>
+          <span id="hud-best" class="hud-val">0</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">STREAK</span>
+          <span id="hud-streak" class="hud-val accent-violet">×0</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">INTEGRITY</span>
+          <span id="hud-lives" class="hud-val accent-lives">◆◆◆</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <span id="hud-mode-badge" class="mode-badge">GRAPH TRANSFORM</span>
+        <button id="btn-mute" class="btn-mute" type="button" aria-pressed="false">AUDIO ON</button>
+      </div>
+    </header>
+
+    <!-- Main Workspace: Radar Canvas + Control Console -->
+    <main class="workspace">
+      <section class="radar-stage" aria-label="Canyon Sonar Coordinate Grid">
+        <canvas id="radar-canvas"></canvas>
+        <div id="radar-toast" class="radar-toast" role="status" aria-live="polite">
+          <div id="toast-title" class="toast-title"></div>
+          <div id="toast-sub" class="toast-sub"></div>
+        </div>
+      </section>
+
+      <aside class="console-deck" aria-label="Sonar Control Console">
+        <div class="eq-plate">
+          <div id="eq-title" class="eq-title">SONAR BEAM FUNCTION</div>
+          <div id="eq-main" class="eq-main">y = |x|</div>
+          <div id="eq-hint" class="eq-hint">Aim Ridge &amp; Twin Wall Sensors</div>
+          <div class="freq-meter">
+            <div class="freq-bar"><div id="freq-fill" class="freq-fill"></div></div>
+            <div id="freq-label" class="freq-label">220 Hz · 0% LOCK</div>
+          </div>
+        </div>
+
+        <!-- Graph Transformation Controls: h, k, a -->
+        <div id="graph-controls" class="controls-group">
+          <div class="param-row">
+            <div class="param-header">
+              <span class="param-name">VERTEX SHIFT (h)</span>
+              <span id="val-h" class="param-val">0</span>
+            </div>
+            <div class="param-inputs">
+              <button class="btn-step" type="button" data-step-param="h" data-step-delta="-1" aria-label="Decrease h">−</button>
+              <input id="slider-h" type="range" min="-6" max="6" step="1" value="0" aria-label="Vertex h">
+              <button class="btn-step" type="button" data-step-param="h" data-step-delta="1" aria-label="Increase h">+</button>
+            </div>
+          </div>
+
+          <div class="param-row">
+            <div class="param-header">
+              <span class="param-name">VERTEX HEIGHT (k)</span>
+              <span id="val-k" class="param-val">0</span>
+            </div>
+            <div class="param-inputs">
+              <button class="btn-step" type="button" data-step-param="k" data-step-delta="-1" aria-label="Decrease k">−</button>
+              <input id="slider-k" type="range" min="-5" max="5" step="1" value="0" aria-label="Vertex k">
+              <button class="btn-step" type="button" data-step-param="k" data-step-delta="1" aria-label="Increase k">+</button>
+            </div>
+          </div>
+
+          <div class="param-row">
+            <div class="param-header">
+              <span class="param-name">SLOPE STRETCH (a)</span>
+              <span id="val-a" class="param-val">1</span>
+            </div>
+            <div class="param-inputs">
+              <button class="btn-step" type="button" data-step-param="a" data-step-delta="-1" aria-label="Decrease slope a">−</button>
+              <input id="slider-a" type="range" min="0" max="7" step="1" value="5" aria-label="Slope a">
+              <button class="btn-step" type="button" data-step-param="a" data-step-delta="1" aria-label="Increase slope a">+</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Equation Split Controls: x1, x2 -->
+        <div id="split-controls" class="controls-group hidden">
+          <div class="param-row">
+            <div class="param-header">
+              <span class="param-name">NEGATIVE BRANCH (x₁)</span>
+              <span id="val-x1" class="param-val">-2</span>
+            </div>
+            <div class="param-inputs">
+              <button class="btn-step" type="button" data-step-param="x1" data-step-delta="-1" aria-label="Decrease x1">−</button>
+              <input id="slider-x1" type="range" min="-7" max="7" step="0.5" value="-2" aria-label="Negative branch root x1">
+              <button class="btn-step" type="button" data-step-param="x1" data-step-delta="1" aria-label="Increase x1">+</button>
+            </div>
+          </div>
+
+          <div class="param-row">
+            <div class="param-header">
+              <span class="param-name">POSITIVE BRANCH (x₂)</span>
+              <span id="val-x2" class="param-val">2</span>
+            </div>
+            <div class="param-inputs">
+              <button class="btn-step" type="button" data-step-param="x2" data-step-delta="-1" aria-label="Decrease x2">−</button>
+              <input id="slider-x2" type="range" min="-7" max="7" step="0.5" value="2" aria-label="Positive branch root x2">
+              <button class="btn-step" type="button" data-step-param="x2" data-step-delta="1" aria-label="Increase x2">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="action-stack">
+          <button id="btn-fire" class="btn-primary" type="button">FIRE PULSE</button>
+          <button id="btn-nosol" class="btn-nosol" type="button">Ø NO SOLUTION</button>
+          <div id="control-hint" class="control-hint">Drag radar handles, use sliders, or Arrows/Q/E + Space</div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Title Screen Overlay (Floats over live animated radar grid) -->
+  <div id="title-overlay" class="overlay">
+    <div class="overlay-card">
+      <div class="kicker">ALGEBRA 1 · DUAL-BRANCH SONAR</div>
+      <h1 class="title-heading">CANYON ECHO ARRAY</h1>
+      <p class="title-sub">
+        Reflect symmetric V-beams <strong>y = a|x − h| + k</strong> off canyon ridges to lock twin wall sensors,
+        split <strong>|ax + b| = c</strong> into dual branches, and flag impossible negative-distance signals.
+      </p>
+
+      <div class="mode-pills" role="group" aria-label="Game Mode">
+        <button class="mode-pill active" type="button" data-mode-filter="campaign">CAMPAIGN</button>
+        <button class="mode-pill" type="button" data-mode-filter="graph">GRAPH y=a|x-h|+k</button>
+        <button class="mode-pill" type="button" data-mode-filter="split">SPLIT |ax+b|=c</button>
+      </div>
+
+      <button id="btn-start" class="btn-primary" type="button">START ARRAY</button>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameover-overlay" class="overlay hidden">
+    <div class="overlay-card">
+      <div class="kicker">SONAR TELEMETRY DEBRIEF</div>
+      <h2 class="title-heading">ARRAY OFFLINE</h2>
+      <div class="summary-grid">
+        <div class="summary-box">
+          <div class="summary-label">FINAL SCORE</div>
+          <div id="go-score" class="summary-val">0</div>
+        </div>
+        <div class="summary-box">
+          <div class="summary-label">BEST SCORE</div>
+          <div id="go-best" class="summary-val">0</div>
+        </div>
+        <div class="summary-box">
+          <div class="summary-label">WAVE REACHED</div>
+          <div id="go-wave" class="summary-val">Wave 1</div>
+        </div>
+        <div class="summary-box">
+          <div class="summary-label">BEST STREAK</div>
+          <div id="go-streak" class="summary-val">×0</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="btn-menu" class="btn-secondary" type="button">MODE SELECT</button>
+        <button id="btn-retry" class="btn-primary" type="button">RELAUNCH</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

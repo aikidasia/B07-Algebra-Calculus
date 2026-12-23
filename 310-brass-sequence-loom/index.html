@@ -1,0 +1,813 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="pillowfort:mobile-ready">
+    <title>Brass Sequence Loom</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+    <style>
+      @font-face {
+        font-family: 'Spectral';
+        src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+        font-weight: 700;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'SpaceMono';
+        src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+        font-weight: 400;
+        font-style: normal;
+        font-display: swap;
+      }
+
+      :root {
+        --brass-light: #f6d38b;
+        --brass-mid: #d39b43;
+        --brass-dark: #7a5219;
+        --copper: #b9693b;
+        --mahogany-dark: #1d110b;
+        --mahogany-mid: #2f1b11;
+        --parchment: #f5e6c8;
+        --amber-glow: #ffb84d;
+        --teal-glow: #58e3d5;
+        --emerald-glow: #6ef09c;
+        --crimson-jam: #ff5d4d;
+        --font-display: 'Spectral', Georgia, serif;
+        --font-mono: 'SpaceMono', ui-monospace, SFMono-Regular, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100vw;
+        height: 100dvh;
+        overflow: hidden;
+        background: #130b07;
+        color: var(--parchment);
+        font-family: var(--font-display);
+      }
+
+      #game-container {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100dvh;
+        z-index: 1;
+      }
+
+      #game-container canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+
+      /* HUD Overlay Layer */
+      #hud-layer {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: max(10px, env(safe-area-inset-top))
+          max(12px, env(safe-area-inset-right))
+          max(10px, env(safe-area-inset-bottom))
+          max(12px, env(safe-area-inset-left));
+      }
+
+      #hud-layer.hidden {
+        display: none;
+      }
+
+      /* Top Status Bar */
+      .top-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding-left: 42px; /* Safe margin for host Play menu */
+      }
+
+      .hud-pill-group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .brass-plate {
+        pointer-events: auto;
+        background: linear-gradient(180deg, rgba(48, 28, 17, 0.93), rgba(26, 14, 9, 0.95));
+        border: 1.5px solid var(--brass-mid);
+        border-radius: 10px;
+        box-shadow:
+          0 4px 14px rgba(0, 0, 0, 0.55),
+          inset 0 1px 0 rgba(246, 211, 139, 0.3);
+        padding: 6px 12px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .stat-label {
+        font-size: 12px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--brass-light);
+        opacity: 0.85;
+      }
+
+      .stat-value {
+        font-family: var(--font-mono);
+        font-size: 15px;
+        color: #fff6e5;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+      }
+
+      .streak-dots {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .streak-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        border: 1px solid var(--brass-mid);
+        background: rgba(255, 255, 255, 0.08);
+        transition: all 0.25s ease;
+      }
+
+      .streak-dot.filled {
+        background: var(--amber-glow);
+        border-color: #fff1c2;
+        box-shadow: 0 0 8px var(--amber-glow);
+      }
+
+      .icon-btn {
+        pointer-events: auto;
+        cursor: pointer;
+        font-family: var(--font-display);
+        font-size: 14px;
+        color: var(--parchment);
+        background: linear-gradient(180deg, #4b2d1b, #28160d);
+        border: 1.5px solid var(--brass-mid);
+        border-radius: 9px;
+        padding: 7px 12px;
+        min-height: 36px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+        transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+      }
+
+      .icon-btn:hover {
+        border-color: var(--brass-light);
+        background: linear-gradient(180deg, #5d3923, #331c10);
+      }
+
+      .icon-btn:active {
+        transform: translateY(1px);
+      }
+
+      .icon-btn.active {
+        border-color: var(--amber-glow);
+        background: linear-gradient(180deg, #74491b, #41260e);
+        color: #fff8e8;
+        box-shadow: 0 0 12px rgba(255, 184, 77, 0.35);
+      }
+
+      .icon-btn.teal-active {
+        border-color: var(--teal-glow);
+        background: linear-gradient(180deg, #1b5656, #0f3033);
+        color: #e4fffb;
+        box-shadow: 0 0 12px rgba(88, 227, 213, 0.32);
+      }
+
+      /* Bottom Diegetic Brass Formula Console */
+      .console-wrap {
+        width: 100%;
+        max-width: 1040px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      /* Diagnostic Feedback Banner (above console, non-overlapping) */
+      .feedback-banner {
+        pointer-events: auto;
+        align-self: center;
+        max-width: 860px;
+        padding: 7px 16px;
+        border-radius: 10px;
+        font-family: var(--font-mono);
+        font-size: 13px;
+        line-height: 1.35;
+        text-align: center;
+        background: rgba(24, 14, 9, 0.94);
+        border: 1.5px solid var(--brass-mid);
+        color: var(--parchment);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+        transition: opacity 0.2s ease, transform 0.2s ease;
+      }
+
+      .feedback-banner.empty {
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(4px);
+      }
+
+      .feedback-banner.success {
+        border-color: var(--emerald-glow);
+        background: rgba(15, 36, 23, 0.95);
+        color: #e4ffed;
+      }
+
+      .feedback-banner.jam {
+        border-color: var(--crimson-jam);
+        background: rgba(48, 15, 12, 0.95);
+        color: #ffe3de;
+      }
+
+      .feedback-banner.chime {
+        border-color: #ffe07d;
+        background: linear-gradient(90deg, rgba(61, 41, 13, 0.96), rgba(38, 25, 11, 0.96));
+        color: #fff3c7;
+        box-shadow: 0 0 20px rgba(255, 200, 77, 0.35);
+      }
+
+      .console-panel {
+        pointer-events: auto;
+        background: linear-gradient(180deg, rgba(42, 24, 14, 0.95), rgba(22, 12, 7, 0.97));
+        border: 2px solid var(--brass-mid);
+        border-radius: 14px;
+        box-shadow:
+          0 10px 28px rgba(0, 0, 0, 0.72),
+          inset 0 1px 0 rgba(246, 211, 139, 0.35);
+        padding: 10px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .console-top-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .mode-tabs {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .mode-btn {
+        cursor: pointer;
+        font-family: var(--font-display);
+        font-size: 14px;
+        padding: 7px 13px;
+        min-height: 38px;
+        border-radius: 9px;
+        border: 1.5px solid rgba(211, 155, 67, 0.55);
+        background: rgba(29, 17, 11, 0.85);
+        color: #d9c5a3;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        transition: all 0.15s ease;
+      }
+
+      .mode-btn .mono-formula {
+        font-family: var(--font-mono);
+        font-size: 13px;
+        opacity: 0.9;
+      }
+
+      .mode-btn.selected-arith {
+        border-color: var(--amber-glow);
+        background: linear-gradient(180deg, #6b4318, #3d240c);
+        color: #fff6e0;
+        box-shadow: 0 0 12px rgba(255, 184, 77, 0.3);
+      }
+
+      .mode-btn.selected-geom {
+        border-color: var(--teal-glow);
+        background: linear-gradient(180deg, #1a5454, #102f33);
+        color: #e6fffc;
+        box-shadow: 0 0 12px rgba(88, 227, 213, 0.3);
+      }
+
+      .inspect-controls {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .console-main-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr auto;
+        gap: 10px;
+        align-items: stretch;
+      }
+
+      .param-box {
+        background: rgba(16, 9, 5, 0.7);
+        border: 1px solid rgba(211, 155, 67, 0.4);
+        border-radius: 10px;
+        padding: 7px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .param-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .param-title {
+        font-size: 13px;
+        color: var(--brass-light);
+        letter-spacing: 0.03em;
+      }
+
+      .stepper-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .step-btn {
+        cursor: pointer;
+        width: 30px;
+        height: 28px;
+        border-radius: 6px;
+        border: 1px solid var(--brass-mid);
+        background: linear-gradient(180deg, #55351e, #2f1b0f);
+        color: var(--parchment);
+        font-family: var(--font-mono);
+        font-size: 16px;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .step-btn:hover {
+        border-color: var(--brass-light);
+      }
+
+      .step-readout {
+        font-family: var(--font-mono);
+        font-size: 15px;
+        min-width: 60px;
+        text-align: center;
+        padding: 3px 8px;
+        border-radius: 6px;
+        background: #100905;
+        border: 1px solid rgba(255, 184, 77, 0.45);
+        color: #ffde9e;
+      }
+
+      .tile-row {
+        display: flex;
+        gap: 5px;
+        flex-wrap: wrap;
+      }
+
+      .brass-tile {
+        cursor: pointer;
+        flex: 1 1 auto;
+        min-width: 44px;
+        min-height: 32px;
+        padding: 4px 8px;
+        border-radius: 7px;
+        border: 1px solid rgba(211, 155, 67, 0.55);
+        background: linear-gradient(180deg, #4b3019, #2b1a0e);
+        color: var(--parchment);
+        font-family: var(--font-mono);
+        font-size: 13px;
+        text-align: center;
+        transition: all 0.12s ease;
+      }
+
+      .brass-tile:hover {
+        border-color: var(--brass-light);
+        background: linear-gradient(180deg, #623f21, #382212);
+      }
+
+      .brass-tile.active {
+        border-color: #ffe39e;
+        background: linear-gradient(180deg, #c98a2c, #8a5614);
+        color: #1c0f06;
+        font-weight: 700;
+        box-shadow: 0 0 10px rgba(255, 184, 77, 0.45);
+      }
+
+      /* Live Formula & Synthesize Action Column */
+      .synth-col {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 6px;
+        min-width: 245px;
+      }
+
+      .live-equation {
+        background: #100905;
+        border: 1px solid rgba(211, 155, 67, 0.5);
+        border-radius: 9px;
+        padding: 6px 10px;
+        font-family: var(--font-mono);
+        font-size: 13px;
+        color: #ffe8b8;
+        text-align: center;
+        white-space: nowrap;
+      }
+
+      .live-equation .eq-result {
+        color: var(--amber-glow);
+        display: block;
+        margin-top: 2px;
+        font-size: 14px;
+      }
+
+      .synth-btn {
+        cursor: pointer;
+        font-family: var(--font-display);
+        font-size: 16px;
+        letter-spacing: 0.03em;
+        padding: 9px 16px;
+        min-height: 44px;
+        border-radius: 10px;
+        border: 2px solid #ffe09a;
+        background: linear-gradient(180deg, #e0a542, #9b6219);
+        color: #1b0e05;
+        font-weight: 700;
+        box-shadow:
+          0 4px 14px rgba(0, 0, 0, 0.55),
+          0 0 14px rgba(255, 184, 77, 0.35);
+        transition: transform 0.1s ease, filter 0.15s ease;
+      }
+
+      .synth-btn:hover {
+        filter: brightness(1.08);
+      }
+
+      .synth-btn:active {
+        transform: translateY(1px);
+      }
+
+      .synth-btn.next-stage {
+        border-color: #a6ffd0;
+        background: linear-gradient(180deg, #4ec986, #24784a);
+        color: #091c11;
+        box-shadow: 0 0 16px rgba(110, 240, 156, 0.4);
+      }
+
+      /* Title Overlay (over live animated workshop & music box) */
+      #title-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: radial-gradient(
+          circle at 50% 42%,
+          rgba(22, 12, 7, 0.32) 0%,
+          rgba(12, 6, 4, 0.82) 100%
+        );
+      }
+
+      #title-overlay.hidden {
+        display: none;
+      }
+
+      .title-card {
+        max-width: 560px;
+        width: 100%;
+        background: linear-gradient(180deg, rgba(44, 25, 15, 0.94), rgba(22, 12, 7, 0.97));
+        border: 2px solid var(--brass-mid);
+        border-radius: 18px;
+        padding: 24px 28px;
+        text-align: center;
+        box-shadow:
+          0 18px 48px rgba(0, 0, 0, 0.75),
+          inset 0 1px 0 rgba(246, 211, 139, 0.4);
+      }
+
+      .title-eyebrow {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--amber-glow);
+        margin-bottom: 6px;
+      }
+
+      .title-heading {
+        margin: 0 0 10px 0;
+        font-size: clamp(30px, 5vw, 44px);
+        line-height: 1.08;
+        color: #fff2d6;
+        text-shadow: 0 3px 12px rgba(0, 0, 0, 0.75);
+      }
+
+      .title-desc {
+        margin: 0 0 16px 0;
+        font-family: var(--font-mono);
+        font-size: 13px;
+        line-height: 1.5;
+        color: #e6d4b5;
+      }
+
+      .formula-preview-row {
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 18px;
+      }
+
+      .formula-badge {
+        font-family: var(--font-mono);
+        font-size: 13px;
+        padding: 6px 11px;
+        border-radius: 8px;
+        background: rgba(15, 8, 5, 0.78);
+        border: 1px solid rgba(211, 155, 67, 0.55);
+        color: #ffdfa0;
+      }
+
+      .formula-badge.geom {
+        border-color: rgba(88, 227, 213, 0.55);
+        color: #9df7ee;
+      }
+
+      .start-cta {
+        cursor: pointer;
+        font-family: var(--font-display);
+        font-size: 20px;
+        font-weight: 700;
+        padding: 12px 32px;
+        min-height: 50px;
+        border-radius: 12px;
+        border: 2px solid #ffe4a6;
+        background: linear-gradient(180deg, #e5aa46, #9b6117);
+        color: #1c0f05;
+        box-shadow:
+          0 6px 20px rgba(0, 0, 0, 0.55),
+          0 0 22px rgba(255, 184, 77, 0.4);
+        transition: transform 0.12s ease, filter 0.15s ease;
+      }
+
+      .start-cta:hover {
+        filter: brightness(1.08);
+      }
+
+      .start-cta:active {
+        transform: translateY(1px);
+      }
+
+      .title-subhint {
+        margin-top: 12px;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: #cbb694;
+      }
+
+      /* Responsive Adjustments for Editor Pane & Mobile Landscape/Portrait */
+      @media (max-width: 860px) {
+        .console-main-row {
+          grid-template-columns: 1fr 1fr;
+        }
+        .synth-col {
+          grid-column: 1 / -1;
+          flex-direction: row;
+          align-items: center;
+          min-width: 0;
+        }
+        .live-equation {
+          flex: 1;
+        }
+        .synth-btn {
+          min-width: 170px;
+        }
+      }
+
+      @media (max-height: 460px) {
+        /* Compact landscape phone layout (e.g. 844x390) */
+        #hud-layer {
+          padding: 6px 10px;
+        }
+        .brass-plate {
+          padding: 4px 8px;
+          gap: 6px;
+        }
+        .stat-label {
+          font-size: 11px;
+        }
+        .stat-value {
+          font-size: 13px;
+        }
+        .icon-btn {
+          padding: 4px 9px;
+          min-height: 32px;
+          font-size: 13px;
+        }
+        .console-panel {
+          padding: 6px 10px;
+          gap: 5px;
+        }
+        .mode-btn {
+          padding: 4px 9px;
+          min-height: 32px;
+          font-size: 12px;
+        }
+        .param-box {
+          padding: 5px 8px;
+          gap: 4px;
+        }
+        .brass-tile {
+          min-height: 28px;
+          font-size: 12px;
+          padding: 2px 6px;
+        }
+        .synth-btn {
+          min-height: 36px;
+          font-size: 14px;
+          padding: 6px 12px;
+        }
+        .feedback-banner {
+          padding: 4px 10px;
+          font-size: 12px;
+        }
+        .title-card {
+          padding: 14px 18px;
+        }
+        .title-heading {
+          font-size: 26px;
+        }
+        .title-desc {
+          font-size: 12px;
+          margin-bottom: 10px;
+        }
+        .formula-preview-row {
+          margin-bottom: 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="game-container"></div>
+
+    <!-- Title Screen Overlay -->
+    <div id="title-overlay">
+      <div class="title-card">
+        <div class="title-eyebrow">Algebra 1 · Victorian-Synth Atelier</div>
+        <h1 class="title-heading">Brass Sequence Loom</h1>
+        <p class="title-desc">
+          Inspect the first four note frequencies of each brass cylinder to diagnose a constant
+          difference (+d) or constant ratio (×r), then assemble the explicit rule to synthesize the
+          target term in one leap.
+        </p>
+        <div class="formula-preview-row">
+          <div class="formula-badge">Arithmetic: aₙ = a₁ + (n − 1)d</div>
+          <div class="formula-badge geom">Geometric: aₙ = a₁ · r^(n − 1)</div>
+        </div>
+        <button id="btn-start" class="start-cta" type="button">Open the Atelier</button>
+        <div class="title-subhint">
+          Complete 5 sequences without a gear jam to unlock rare decorative chimes.
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Gameplay HUD -->
+    <div id="hud-layer" class="hidden">
+      <!-- Top Bar -->
+      <div class="top-bar">
+        <div class="hud-pill-group">
+          <div class="brass-plate">
+            <span class="stat-label">Cylinder</span>
+            <span id="hud-stage" class="stat-value">1 · Amber Waltz</span>
+          </div>
+          <div class="brass-plate">
+            <span class="stat-label">Score</span>
+            <span id="hud-score" class="stat-value">0</span>
+          </div>
+          <div class="brass-plate" title="Finish 5 in a row without a jam to unlock a rare chime">
+            <span class="stat-label">Jam-Free</span>
+            <div id="hud-streak-dots" class="streak-dots">
+              <span class="streak-dot"></span>
+              <span class="streak-dot"></span>
+              <span class="streak-dot"></span>
+              <span class="streak-dot"></span>
+              <span class="streak-dot"></span>
+            </div>
+            <span id="hud-streak-num" class="stat-value">0</span>
+          </div>
+        </div>
+
+        <div class="hud-pill-group">
+          <button id="btn-chimes" class="icon-btn" type="button" title="Toggle unlocked decorative chimes">
+            Chimes: 0/2
+          </button>
+          <button id="btn-mute" class="icon-btn" type="button" title="Mute or unmute audio">
+            Sound: On
+          </button>
+        </div>
+      </div>
+
+      <!-- Bottom Formula Console -->
+      <div class="console-wrap">
+        <div id="feedback-banner" class="feedback-banner empty" role="status" aria-live="polite"></div>
+
+        <div class="console-panel">
+          <div class="console-top-row">
+            <div class="mode-tabs" role="tablist" aria-label="Sequence Formula Type">
+              <button id="btn-mode-arith" class="mode-btn selected-arith" type="button">
+                <span>Arithmetic</span>
+                <span class="mono-formula">aₙ = a₁ + (n − 1)d</span>
+              </button>
+              <button id="btn-mode-geom" class="mode-btn" type="button">
+                <span>Geometric</span>
+                <span class="mono-formula">aₙ = a₁ · r^(n − 1)</span>
+              </button>
+            </div>
+
+            <div class="inspect-controls">
+              <button id="btn-play-melody" class="icon-btn" type="button">▶ Play 4 Notes</button>
+              <button id="btn-lens-diff" class="icon-btn active" type="button">Inspect +d</button>
+              <button id="btn-lens-ratio" class="icon-btn" type="button">Inspect ×r</button>
+            </div>
+          </div>
+
+          <div class="console-main-row">
+            <!-- First Term (a1) Selector -->
+            <div class="param-box">
+              <div class="param-header">
+                <span class="param-title">First Term (a₁)</span>
+                <div class="stepper-group">
+                  <button id="btn-a1-dec" class="step-btn" type="button" aria-label="Decrease a1">−</button>
+                  <span id="val-a1" class="step-readout">120</span>
+                  <button id="btn-a1-inc" class="step-btn" type="button" aria-label="Increase a1">+</button>
+                </div>
+              </div>
+              <div id="tiles-a1" class="tile-row"></div>
+            </div>
+
+            <!-- Difference (d) or Ratio (r) Selector -->
+            <div class="param-box">
+              <div class="param-header">
+                <span id="label-step" class="param-title">Common Difference (d)</span>
+                <div class="stepper-group">
+                  <button id="btn-step-dec" class="step-btn" type="button" aria-label="Decrease step">−</button>
+                  <span id="val-step" class="step-readout">25</span>
+                  <button id="btn-step-inc" class="step-btn" type="button" aria-label="Increase step">+</button>
+                </div>
+              </div>
+              <div id="tiles-step" class="tile-row"></div>
+            </div>
+
+            <!-- Live Equation Preview & Synthesize Button -->
+            <div class="synth-col">
+              <div class="live-equation">
+                <div id="eq-formula">a₅₀ = 120 + (50 − 1)·25</div>
+                <span id="eq-result" class="eq-result">→ 1345 Hz</span>
+              </div>
+              <button id="btn-synthesize" class="synth-btn" type="button">
+                Synthesize a₅₀
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="dist/bundle.js"></script>
+  </body>
+</html>

@@ -1,0 +1,905 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Parabolic Flare Range</title>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-panel: rgba(13, 18, 42, 0.86);
+      --bg-panel-solid: #101634;
+      --border-cyan: rgba(74, 232, 255, 0.48);
+      --border-amber: rgba(255, 186, 73, 0.65);
+      --cyan: #4ae8ff;
+      --amber: #ffba49;
+      --coral: #ff6b6b;
+      --emerald: #4ade80;
+      --text-main: #f4f7ff;
+      --text-muted: #a6b4d4;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #0d122a;
+      color: var(--text-main);
+      font-family: 'ChakraPetch', system-ui, sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: calc(12px + var(--safe-top)) calc(14px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(14px + var(--safe-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ---------- TOP HUD BAR ---------- */
+    #top-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: nowrap;
+      width: 100%;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-pill {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-cyan);
+      border-radius: 10px;
+      padding: 6px 12px;
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    .hud-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .hud-value {
+      font-family: 'SpaceMono', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .hud-value.amber { color: var(--amber); }
+    .hud-value.cyan { color: var(--cyan); }
+    .hud-value.emerald { color: var(--emerald); }
+
+    .lives-wrap {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .flare-life {
+      width: 12px;
+      height: 20px;
+      border-radius: 4px 4px 2px 2px;
+      background: linear-gradient(180deg, #fff3b0 0%, #ff9f1c 45%, #e63946 100%);
+      box-shadow: 0 0 8px rgba(255, 186, 73, 0.85);
+      transition: opacity 0.25s, transform 0.25s;
+    }
+
+    .flare-life.spent {
+      background: rgba(130, 148, 185, 0.28);
+      box-shadow: none;
+      opacity: 0.45;
+      transform: scale(0.85);
+    }
+
+    .icon-btn {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-cyan);
+      color: var(--text-main);
+      border-radius: 10px;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 6px 11px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      transition: transform 0.1s, border-color 0.15s, background 0.15s;
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      border-color: var(--cyan);
+      background: rgba(24, 36, 78, 0.92);
+      outline: none;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* ---------- FORMULA REFERENCE DRAWER ---------- */
+    #formula-card {
+      position: fixed;
+      top: calc(64px + var(--safe-top));
+      right: calc(14px + var(--safe-right));
+      width: min(320px, calc(100vw - 28px));
+      background: rgba(11, 16, 38, 0.95);
+      border: 1.5px solid var(--cyan);
+      border-radius: 12px;
+      padding: 12px 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+      z-index: 25;
+    }
+
+    #formula-card h3 {
+      margin: 0 0 8px 0;
+      font-size: 15px;
+      color: var(--cyan);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .formula-line {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      background: rgba(74, 232, 255, 0.08);
+      border-left: 3px solid var(--amber);
+      padding: 6px 8px;
+      border-radius: 4px;
+      margin-bottom: 6px;
+      line-height: 1.4;
+    }
+
+    .formula-rules {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.45;
+      margin: 4px 0 0 0;
+    }
+
+    /* ---------- DEBRIEF TOAST ---------- */
+    #debrief-banner {
+      position: fixed;
+      top: calc(62px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(620px, calc(100vw - 28px));
+      background: rgba(12, 18, 44, 0.94);
+      border: 2px solid var(--cyan);
+      border-radius: 12px;
+      padding: 8px 16px;
+      text-align: center;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.6);
+      z-index: 20;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+
+    #debrief-banner.hit { border-color: var(--emerald); }
+    #debrief-banner.miss { border-color: var(--coral); }
+
+    #debrief-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      margin-bottom: 3px;
+    }
+
+    #debrief-banner.hit #debrief-title { color: var(--emerald); }
+    #debrief-banner.miss #debrief-title { color: var(--coral); }
+
+    #debrief-math {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      color: var(--text-main);
+    }
+
+    #debrief-tip {
+      font-size: 12.5px;
+      color: var(--amber);
+      margin-top: 3px;
+    }
+
+    /* ---------- BOTTOM TELEMETRY CLIPBOARD ---------- */
+    #clipboard-wrap {
+      display: flex;
+      justify-content: flex-end;
+      align-items: flex-end;
+      width: 100%;
+    }
+
+    #clipboard {
+      width: min(690px, 100%);
+      background: var(--bg-panel);
+      border: 1.5px solid var(--border-cyan);
+      border-radius: 14px;
+      padding: 10px 14px 12px 14px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 10px 34px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Burning Fuse Bar */
+    .fuse-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .fuse-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--amber);
+      white-space: nowrap;
+    }
+
+    .fuse-track {
+      position: relative;
+      flex: 1;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 99px;
+      overflow: visible;
+    }
+
+    .fuse-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #ff5e5b 0%, #ffba49 55%, #4ae8ff 100%);
+      position: relative;
+      transition: width 0.1s linear;
+    }
+
+    .fuse-fill::after {
+      content: '';
+      position: absolute;
+      right: -5px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #fff7c2;
+      box-shadow: 0 0 10px #ffba49, 0 0 18px #ff6b6b;
+    }
+
+    .fuse-time {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+      min-width: 34px;
+      text-align: right;
+    }
+
+    /* Equation + Coefficients + Scratchpad Row */
+    .eq-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .eq-display {
+      font-family: 'SpaceMono', monospace;
+      font-size: 21px;
+      font-weight: 700;
+      color: #ffffff;
+      text-shadow: 0 0 12px rgba(74, 232, 255, 0.45);
+      letter-spacing: -0.02em;
+    }
+
+    .coeff-chips {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .coeff-chip {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .coeff-chip.a { color: #7dd3fc; border-color: rgba(125, 211, 252, 0.35); }
+    .coeff-chip.b { color: #fcd34d; border-color: rgba(252, 211, 77, 0.35); }
+    .coeff-chip.c { color: #f9a8d4; border-color: rgba(249, 168, 212, 0.35); }
+
+    .delta-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(74, 232, 255, 0.08);
+      border: 1px solid rgba(74, 232, 255, 0.3);
+      border-radius: 8px;
+      padding: 3px 8px;
+    }
+
+    .delta-box label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--cyan);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    #delta-input {
+      width: 66px;
+      background: rgba(8, 12, 28, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 6px;
+      color: #ffffff;
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 4px 6px;
+      text-align: center;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    #delta-input:focus {
+      border-color: var(--amber);
+      box-shadow: 0 0 0 2px rgba(255, 186, 73, 0.25);
+    }
+
+    /* Step 1: Classification Buttons */
+    .controls-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .class-btn {
+      background: rgba(20, 30, 66, 0.85);
+      border: 1.5px solid rgba(166, 180, 212, 0.35);
+      border-radius: 10px;
+      color: var(--text-main);
+      padding: 7px 8px;
+      min-height: 46px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-family: 'ChakraPetch', sans-serif;
+      transition: transform 0.1s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
+    }
+
+    .class-btn .top-line {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--cyan);
+    }
+
+    .class-btn .sub-line {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .class-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(30, 48, 98, 0.92);
+    }
+
+    .class-btn.selected {
+      background: rgba(74, 232, 255, 0.18);
+      border-color: var(--cyan);
+      box-shadow: 0 0 14px rgba(74, 232, 255, 0.38);
+    }
+
+    .class-btn.selected .sub-line {
+      color: #ffffff;
+    }
+
+    /* Step 2 + Launch Action Row */
+    .action-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .roots-status {
+      flex: 1;
+      min-width: 180px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(8, 12, 28, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+
+    .roots-status .prompt-text {
+      color: var(--text-muted);
+      line-height: 1.25;
+    }
+
+    .roots-status .prompt-text strong {
+      color: var(--cyan);
+      font-family: 'SpaceMono', monospace;
+    }
+
+    .clear-buoys-btn {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: var(--text-main);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-reload {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1.5px solid rgba(166, 180, 212, 0.4);
+      color: var(--text-main);
+      border-radius: 10px;
+      min-height: 44px;
+      padding: 8px 13px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s, border-color 0.15s;
+    }
+
+    .btn-reload:hover {
+      border-color: var(--cyan);
+    }
+
+    .btn-launch {
+      background: linear-gradient(135deg, #ff9f1c 0%, #ff5e5b 100%);
+      border: 1.5px solid #ffe08a;
+      color: #130e24;
+      border-radius: 10px;
+      min-height: 44px;
+      padding: 8px 18px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 18px rgba(255, 159, 28, 0.45);
+      transition: transform 0.1s, opacity 0.15s, box-shadow 0.15s;
+    }
+
+    .btn-launch:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-launch:not(:disabled):active, .btn-reload:active {
+      transform: scale(0.96);
+    }
+
+    /* ---------- TITLE & GAME OVER OVERLAYS ---------- */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at 50% 45%, rgba(13, 18, 42, 0.38) 0%, rgba(9, 12, 28, 0.78) 100%);
+    }
+
+    .modal-card {
+      width: min(520px, 100%);
+      background: rgba(13, 18, 42, 0.92);
+      border: 2px solid var(--border-amber);
+      border-radius: 18px;
+      padding: 24px 26px;
+      text-align: center;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.72), 0 0 36px rgba(255, 186, 73, 0.16);
+    }
+
+    .modal-eyebrow {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 6px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: clamp(28px, 4.5vw, 42px);
+      font-weight: 700;
+      line-height: 1.08;
+      background: linear-gradient(180deg, #fff6d6 0%, #ffba49 55%, #ff7b54 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 4px 20px rgba(255, 186, 73, 0.25);
+    }
+
+    .modal-desc {
+      margin: 12px 0 16px 0;
+      font-size: 14.5px;
+      line-height: 1.48;
+      color: var(--text-muted);
+    }
+
+    .modal-desc strong {
+      color: var(--text-main);
+    }
+
+    .formula-badge {
+      display: inline-block;
+      font-family: 'SpaceMono', monospace;
+      font-size: 13.5px;
+      color: var(--cyan);
+      background: rgba(74, 232, 255, 0.1);
+      border: 1px solid rgba(74, 232, 255, 0.35);
+      border-radius: 8px;
+      padding: 6px 12px;
+      margin-bottom: 18px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 14px 0 18px 0;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 10px 8px;
+    }
+
+    .stat-box .s-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+    }
+
+    .stat-box .s-val {
+      font-family: 'SpaceMono', monospace;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--amber);
+      margin-top: 2px;
+    }
+
+    .cta-btn {
+      background: linear-gradient(135deg, #4ae8ff 0%, #2563eb 100%);
+      border: 2px solid #bdf4ff;
+      color: #081229;
+      border-radius: 12px;
+      min-height: 50px;
+      padding: 12px 30px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(74, 232, 255, 0.45);
+      transition: transform 0.12s, box-shadow 0.15s;
+    }
+
+    .cta-btn:hover {
+      box-shadow: 0 0 32px rgba(74, 232, 255, 0.72);
+    }
+
+    .cta-btn:active {
+      transform: scale(0.96);
+    }
+
+    .highscore-note {
+      margin-top: 12px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12.5px;
+      color: var(--amber);
+    }
+
+    /* Compact Landscape Phone Adjustments (e.g. 844x390) */
+    @media (max-height: 460px) {
+      #ui-layer {
+        padding: calc(6px + var(--safe-top)) calc(10px + var(--safe-right)) calc(6px + var(--safe-bottom)) calc(10px + var(--safe-left));
+      }
+      .hud-pill {
+        padding: 4px 9px;
+        gap: 6px;
+      }
+      .hud-value { font-size: 14px; }
+      #clipboard {
+        padding: 5px 10px 6px 10px;
+        gap: 4px;
+        width: min(620px, 100%);
+      }
+      .eq-display { font-size: 16px; }
+      .class-btn {
+        min-height: 44px;
+        padding: 3px 6px;
+        flex-direction: row;
+        gap: 6px;
+      }
+      .btn-reload, .btn-launch {
+        min-height: 44px;
+        padding: 5px 12px;
+        font-size: 13px;
+      }
+      .class-btn .top-line { font-size: 12px; }
+      .class-btn .sub-line { font-size: 11px; }
+      .modal-card {
+        padding: 14px 18px;
+      }
+      .modal-desc {
+        margin: 8px 0 10px 0;
+        font-size: 13px;
+      }
+      .formula-badge {
+        margin-bottom: 10px;
+        padding: 4px 10px;
+        font-size: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-layer">
+    <!-- TOP HUD -->
+    <div id="top-hud" class="hidden">
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span class="hud-label">Score</span>
+          <span id="hud-score" class="hud-value amber">0</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">Streak</span>
+          <span id="hud-streak" class="hud-value cyan">0</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">Wave</span>
+          <span id="hud-wave" class="hud-value emerald">1</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-pill" aria-label="Safety Flares Remaining">
+          <span class="hud-label">Flares</span>
+          <div id="hud-lives" class="lives-wrap">
+            <span class="flare-life"></span>
+            <span class="flare-life"></span>
+            <span class="flare-life"></span>
+          </div>
+        </div>
+        <button id="btn-formula" class="icon-btn interactive" type="button" title="Quadratic Formula Reference">? Formula</button>
+        <button id="btn-mute" class="icon-btn interactive" type="button" title="Toggle Audio">🔊</button>
+      </div>
+    </div>
+
+    <!-- DEBRIEF BANNER -->
+    <div id="debrief-banner" class="hidden">
+      <div id="debrief-title"></div>
+      <div id="debrief-math"></div>
+      <div id="debrief-tip"></div>
+    </div>
+
+    <!-- BOTTOM TELEMETRY CLIPBOARD -->
+    <div id="clipboard-wrap" class="hidden">
+      <div id="clipboard" class="interactive">
+        <div class="fuse-row">
+          <span class="fuse-label">Fuse Timer</span>
+          <div class="fuse-track"><div id="fuse-fill" class="fuse-fill"></div></div>
+          <span id="fuse-time" class="fuse-time">40s</span>
+        </div>
+
+        <div class="eq-row">
+          <div id="eq-display" class="eq-display">y = -x² + 2x + 8</div>
+          <div id="coeff-chips" class="coeff-chips">
+            <span class="coeff-chip a">a = -1</span>
+            <span class="coeff-chip b">b = 2</span>
+            <span class="coeff-chip c">c = 8</span>
+          </div>
+          <div class="delta-box" title="Optional: enter b² - 4ac for +50 Precision Bonus">
+            <label for="delta-input">Δ =</label>
+            <input id="delta-input" type="text" inputmode="numeric" placeholder="b²-4ac" maxlength="5" autocomplete="off">
+          </div>
+        </div>
+
+        <div class="controls-row">
+          <button id="btn-class-two" class="class-btn" type="button" data-class="two">
+            <span class="top-line">Δ &gt; 0</span>
+            <span class="sub-line">2 Real Roots</span>
+          </button>
+          <button id="btn-class-one" class="class-btn" type="button" data-class="one">
+            <span class="top-line">Δ = 0</span>
+            <span class="sub-line">1 Double Root</span>
+          </button>
+          <button id="btn-class-zero" class="class-btn" type="button" data-class="zero">
+            <span class="top-line">Δ &lt; 0</span>
+            <span class="sub-line">0 Real Roots</span>
+          </button>
+        </div>
+
+        <div class="action-row">
+          <div class="roots-status">
+            <span id="roots-prompt" class="prompt-text">Step 1: Classify <strong>Δ = b² - 4ac</strong></span>
+            <button id="btn-clear-buoys" class="clear-buoys-btn hidden" type="button">Clear</button>
+          </div>
+          <div class="btn-group">
+            <button id="btn-reload" class="btn-reload" type="button" title="Grab a fresh equation (R)">Quick Reload</button>
+            <button id="btn-launch" class="btn-launch" type="button" disabled>Light Fuse</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FORMULA REFERENCE DRAWER -->
+  <div id="formula-card" class="interactive hidden">
+    <h3>Trajectory Telemetry Guide</h3>
+    <div class="formula-line">Δ = b² − 4ac</div>
+    <div class="formula-line">x = (−b ± √Δ) / (2a)</div>
+    <p class="formula-rules">
+      • <strong>Δ &gt; 0</strong>: Crosses water twice (place 2 buoys)<br>
+      • <strong>Δ = 0</strong>: Skims water once at x = −b / 2a (place 1 buoy)<br>
+      • <strong>Δ &lt; 0</strong>: Never touches y = 0 (Safe Skyburst — 0 buoys)
+    </p>
+  </div>
+
+  <!-- TITLE OVERLAY -->
+  <div id="title-overlay" class="modal-overlay interactive">
+    <div class="modal-card">
+      <div class="modal-eyebrow">Algebra 1 · Twilight Harbor Range</div>
+      <h1 class="modal-title">Parabolic Flare Range</h1>
+      <p class="modal-desc">
+        Evaluate each launch equation before the fuse burns down. Compute the discriminant <strong>Δ = b² − 4ac</strong> to predict water crossings, then place safety buoys on the horizon using the <strong>Quadratic Formula</strong>.
+      </p>
+      <div class="formula-badge">y = ax² + bx + c &nbsp;|&nbsp; x = (−b ± √(b² − 4ac)) / 2a</div>
+      <div>
+        <button id="btn-start" class="cta-btn" type="button">Start Shift</button>
+      </div>
+      <div id="title-highscore" class="highscore-note"></div>
+    </div>
+  </div>
+
+  <!-- GAME OVER OVERLAY -->
+  <div id="gameover-overlay" class="modal-overlay interactive hidden">
+    <div class="modal-card">
+      <div class="modal-eyebrow">Harbor Shift Complete</div>
+      <h2 class="modal-title">Shift Debrief</h2>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="s-label">Score</div>
+          <div id="go-score" class="s-val">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="s-label">Best Streak</div>
+          <div id="go-streak" class="s-val">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="s-label">Accuracy</div>
+          <div id="go-accuracy" class="s-val">0%</div>
+        </div>
+      </div>
+      <div id="go-highscore" class="highscore-note" style="margin-bottom: 16px;"></div>
+      <button id="btn-restart" class="cta-btn" type="button">Launch New Shift</button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

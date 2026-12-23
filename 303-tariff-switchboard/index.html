@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Tariff Switchboard</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #14181b;
+      color: #f2ead3;
+      font-family: 'Space Mono', monospace;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100dvh;
+      touch-action: none;
+    }
+
+    .overlay-layer {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      background: rgba(11, 15, 17, 0.76);
+      backdrop-filter: blur(4px);
+      z-index: 20;
+      transition: opacity 0.22s ease;
+    }
+
+    .overlay-layer.hidden {
+      display: none;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .panel-card {
+      position: relative;
+      width: min(560px, 92vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #21282d 0%, #171c20 100%);
+      border: 2px solid #c98a3e;
+      border-radius: 10px;
+      padding: 24px 28px;
+      box-shadow: 0 20px 54px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 224, 170, 0.16);
+      text-align: center;
+      pointer-events: auto;
+    }
+
+    .screw {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #e4b06b, #8b5b25);
+      border: 1px solid #3a2610;
+    }
+    .screw.tl { top: 10px; left: 10px; }
+    .screw.tr { top: 10px; right: 10px; }
+    .screw.bl { bottom: 10px; left: 10px; }
+    .screw.br { bottom: 10px; right: 10px; }
+
+    .eyebrow {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: #ffb43b;
+      margin: 0 0 6px;
+    }
+
+    .title-heading {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: clamp(28px, 4.6vw, 44px);
+      line-height: 1.08;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #f7efe0;
+      margin: 0 0 10px;
+      text-shadow: 0 2px 14px rgba(255, 180, 59, 0.3);
+    }
+
+    .subtitle {
+      font-size: clamp(13px, 1.7vw, 15px);
+      line-height: 1.5;
+      color: #c9c2b0;
+      margin: 0 0 18px;
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px;
+      text-align: left;
+      margin: 0 0 20px;
+    }
+
+    .legend-item {
+      background: rgba(11, 18, 16, 0.72);
+      border: 1px solid #2d4238;
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: #dfd7c2;
+    }
+
+    .legend-item strong {
+      display: block;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 13.5px;
+      letter-spacing: 0.05em;
+      color: #ffb43b;
+      margin-bottom: 3px;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+      margin-top: 8px;
+    }
+
+    .primary-btn, .secondary-btn {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      min-height: 46px;
+      padding: 10px 26px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: transform 0.08s ease, box-shadow 0.14s ease, background 0.14s ease;
+    }
+
+    .primary-btn {
+      background: linear-gradient(180deg, #ffbe4f 0%, #d98218 100%);
+      color: #16130e;
+      border: 2px solid #ffe09e;
+      box-shadow: 0 4px 18px rgba(255, 180, 59, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+
+    .primary-btn:hover {
+      background: linear-gradient(180deg, #ffca6a 0%, #e59022 100%);
+    }
+
+    .primary-btn:active {
+      transform: translateY(1px);
+    }
+
+    .secondary-btn {
+      background: #232b30;
+      color: #f2ead3;
+      border: 2px solid #596770;
+    }
+
+    .secondary-btn:hover {
+      border-color: #c98a3e;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin: 12px 0 18px;
+    }
+
+    .stat-box {
+      background: #0d1512;
+      border: 1px solid #355245;
+      border-radius: 6px;
+      padding: 10px 16px;
+      min-width: 120px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      color: #8fb09f;
+      text-transform: uppercase;
+    }
+
+    .stat-value {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 24px;
+      color: #ffb43b;
+      margin-top: 2px;
+    }
+
+    @media (max-height: 450px) {
+      .panel-card {
+        padding: 14px 18px;
+      }
+      .subtitle {
+        margin-bottom: 10px;
+      }
+      .legend-grid {
+        gap: 6px;
+        margin-bottom: 12px;
+      }
+      .legend-item {
+        padding: 7px 9px;
+        font-size: 11.5px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Tariff Switchboard game canvas"></canvas>
+
+  <div id="title-overlay" class="overlay-layer">
+    <div class="panel-card">
+      <div class="screw tl"></div><div class="screw tr"></div>
+      <div class="screw bl"></div><div class="screw br"></div>
+      <p class="eyebrow">SMART-GRID TARIFF CONTROL • ALGEBRA 1</p>
+      <h1 class="title-heading">Tariff Switchboard</h1>
+      <p class="subtitle">
+        Wire each kWh usage interval to its exact piecewise or step-function rule.
+        Set open (<strong style="color:#ffb43b">○</strong>) and closed (<strong style="color:#ffb43b">●</strong>)
+        endpoint rings cleanly so live customer meters bill without short-circuits or gaps.
+      </p>
+      <div class="legend-grid">
+        <div class="legend-item">
+          <strong>● CLOSED vs ○ OPEN RINGS</strong>
+          Tap endpoint rings to toggle included (≤ / ≥) or excluded (&lt; / &gt;). Two closed rings at the same x-value cause a Short-Circuit!
+        </div>
+        <div class="legend-item">
+          <strong>WIRE STEP &amp; LINEAR RULES</strong>
+          Split the x-axis to match the Dispatch Order, select an interval, tap a rule module, and press RUN METERS.
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="start-btn" class="primary-btn" type="button">Start Shift</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-overlay" class="overlay-layer hidden">
+    <div class="panel-card">
+      <div class="screw tl"></div><div class="screw tr"></div>
+      <div class="screw bl"></div><div class="screw br"></div>
+      <p id="modal-eyebrow" class="eyebrow">SHIFT COMPLETE</p>
+      <h2 id="modal-title" class="title-heading">Grid Balanced</h2>
+      <p id="modal-body" class="subtitle"></p>
+      <div id="modal-stats" class="stat-row"></div>
+      <div class="btn-row">
+        <button id="modal-primary-btn" class="primary-btn" type="button">Next Shift</button>
+        <button id="modal-secondary-btn" class="secondary-btn" type="button">Replay</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="help-overlay" class="overlay-layer hidden">
+    <div class="panel-card">
+      <div class="screw tl"></div><div class="screw tr"></div>
+      <div class="screw bl"></div><div class="screw br"></div>
+      <p class="eyebrow">OPERATOR MANUAL</p>
+      <h2 class="title-heading" style="font-size:28px">Piecewise Switchboard</h2>
+      <div class="legend-grid">
+        <div class="legend-item">
+          <strong>1. SPLIT THE DOMAIN</strong>
+          Use <b>+ SPLIT</b> / <b>− MERGE</b> or drag brass handles along the x-axis to match the kWh brackets on the Dispatch Order.
+        </div>
+        <div class="legend-item">
+          <strong>2. SET ENDPOINT RINGS</strong>
+          Tap the left or right circle on each panel: <b>● Filled</b> = included (≤ or ≥), <b>○ Hollow</b> = excluded (&lt; or &gt;).
+        </div>
+        <div class="legend-item">
+          <strong>3. AVOID FAULTS</strong>
+          Two <b>●</b> closed rings at the same x-value trigger a <b>Billing Short-Circuit</b>. Two <b>○</b> open rings leave an <b>Unbilled Gap</b>.
+        </div>
+        <div class="legend-item">
+          <strong>4. WIRE &amp; TEST</strong>
+          Tap an interval panel, then tap (or drag) a rule module below. Press <b>RUN METERS</b> to verify all customer bills!
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="help-close-btn" class="primary-btn" type="button">Back to Board</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
